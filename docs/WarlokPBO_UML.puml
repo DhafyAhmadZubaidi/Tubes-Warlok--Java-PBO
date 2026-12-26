@@ -1,0 +1,287 @@
+@startuml WarlokPBO_ClassDiagram
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+title Diagram Kelas (UML Class Diagram) — WarLok PBO (Java Web Application & Servlet)
+
+package "model" {
+    interface StokMonitor <<interface>> {
+        +getStatusStok(): String
+        +getBadgeStyle(): String
+        +isPerluRestock(): boolean
+        +hitungSkorAkurasi(): int
+    }
+
+    interface JsonSerializable <<interface>> {
+        +toJson(): String
+        +toJson(contextPath: String): String
+    }
+
+    abstract class BaseEntity <<abstract>> {
+        #id: int
+        #nama: String
+        #createdAt: Timestamp
+        #updatedAt: Timestamp
+        +getId(): int
+        +setId(id: int): void
+        +getNama(): String
+        +setNama(nama: String): void
+        +{abstract} getRingkasan(): String
+        +{abstract} validasi(): void
+    }
+
+    abstract class User <<abstract>> {
+        -username: String
+        -email: String
+        -password: String
+        -role: String
+        -statusVerifikasi: String
+        -alamat: String
+        -noIdentitas: String
+        -fotoProfil: String
+        -store: Store
+        +{abstract} getDashboardPath(): String
+        +{abstract} getRoleLabel(): String
+        +{abstract} getDisplayGreeting(): String
+        +{abstract} getDisplaySubtitle(): String
+        +isAdmin(): boolean
+        +isMerchant(): boolean
+        +isKonsumen(): boolean
+        +isApproved(): boolean
+        +validasi(): void
+        +toJson(contextPath: String): String
+    }
+
+    class AdminUser {
+        +getDashboardPath(): String
+        +getRoleLabel(): String
+        +getDisplayGreeting(): String
+        +getDisplaySubtitle(): String
+    }
+
+    class KonsumenUser {
+        -keranjang: List<CartItem>
+        +getDashboardPath(): String
+        +getRoleLabel(): String
+        +getKeranjang(): List<CartItem>
+        +hitungTotalKuantitasKeranjang(): int
+    }
+
+    class MerchantUser {
+        +getDashboardPath(): String
+        +getRoleLabel(): String
+        +getDisplayGreeting(): String
+        +getDisplaySubtitle(): String
+    }
+
+    class UserFactory {
+        +{static} createByRole(role: String): User
+    }
+
+    class JamOperasional {
+        -jamBuka: String
+        -jamTutup: String
+        -hariOperasional: String
+        -bukaManual: boolean
+        +getJamKerjaLabel(): String
+        +isOperatingNow(): boolean
+    }
+
+    class KoordinatPeta {
+        +{static} CAMPUS_LAT: double = -6.9733
+        +{static} CAMPUS_LNG: double = 107.6305
+        -latitude: double
+        -longitude: double
+        -sudutPeta: int
+        +{static} hitungHaversineMeter(lat: double, lng: double): int
+        +{static} hitungHaversineMeter(lat1: double, lng1: double, lat2: double, lng2: double): int
+        +hitungJarakKeKampus(): int
+    }
+
+    class Store {
+        -userId: int
+        -alamatKoordinat: String
+        -nomorLegalitas: String
+        -jarakMeter: int
+        -targetBulanan: long
+        -jamOperasional: JamOperasional
+        -koordinatPeta: KoordinatPeta
+        -pemilik: User
+        -daftarProduk: List<Produk>
+        -daftarUlasan: List<Ulasan>
+        +hitungJarakMeter(): int
+        +hitungJarakMeter(latKonsumen: double, lngKonsumen: double): int
+        +isOperatingNow(): boolean
+        +getAverageRating(): double
+        +countReadyProducts(): int
+        +validasi(): void
+        +toJson(contextPath: String): String
+    }
+
+    class Produk {
+        -{static} urutanSku: int
+        -storeId: int
+        -sku: String
+        -kategori: String
+        -satuan: String
+        -harga: int
+        -stok: int
+        -stokMinimum: int
+        -gambar: String
+        -aktif: boolean
+        -voteSesuai: int
+        -voteKosong: int
+        -store: Store
+        +{static} generateSKU(namaProduk: String): String
+        +getStatusStok(): String
+        +getBadgeStyle(): String
+        +isPerluRestock(): boolean
+        +hitungSkorAkurasi(): int
+        +validasi(): void
+        +toJson(contextPath: String): String
+    }
+
+    class CartItem {
+        -userId: int
+        -storeId: int
+        -productId: int
+        -jumlah: int
+        -store: Store
+        -product: Produk
+        +getSubtotal(): int
+        +validasi(): void
+    }
+
+    class Reservasi {
+        -kodeReservasi: String
+        -userId: int
+        -storeId: int
+        -productId: int
+        -jumlah: int
+        -totalHarga: int
+        -durasiMenit: int
+        -metodeBayar: String
+        -status: String
+        -batasAmbil: Timestamp
+        +{static} generateKodeReservasi(): String
+        +isAktif(): boolean
+        +validasi(): void
+    }
+
+    class Ulasan {
+        -userId: int
+        -storeId: int
+        -rating: int
+        -statusAkurasi: String
+        -komentar: String
+        -balasanMerchant: String
+        +isAkuratSesuai(): boolean
+        +validasi(): void
+    }
+}
+
+package "exception" {
+    class WarlokException {
+        -kodeError: String
+        +getKodeError(): String
+    }
+    class ValidasiException
+    class StokTidakCukupException
+    class AksesDitolakException
+}
+
+package "config & dao & service" {
+    class JDBC {
+        -{static} URL: String
+        +getConnection(): Connection
+        +{static} executeScalarInt(sql: String): int
+        +{static} executeScalarInt(sql: String, params: Object...): int
+        +disconnect(): void
+    }
+
+    interface "CrudRepository<T extends BaseEntity>" as CrudRepository <<interface>> {
+        +findById(id: int): T
+        +findAll(): List<T>
+        +insert(entity: T): int
+        +update(entity: T): boolean
+        +delete(id: int): boolean
+    }
+
+    class UserDAO
+    class StoreDAO
+    class ProdukDAO
+    class CartDAO
+    class ReservasiDAO
+    class UlasanDAO
+    class WarlokService
+}
+
+package "controller (Java Servlet)" {
+    abstract class BaseWarlokServlet <<abstract>>
+    class AuthServlet
+    class AdminServlet
+    class KonsumenServlet
+    class MerchantServlet
+    class ApiServlet
+}
+
+' Inheritance
+BaseEntity <|-- User
+User <|-- AdminUser
+User <|-- KonsumenUser
+User <|-- MerchantUser
+BaseEntity <|-- Store
+BaseEntity <|-- Produk
+BaseEntity <|-- CartItem
+BaseEntity <|-- Reservasi
+BaseEntity <|-- Ulasan
+
+WarlokException <|-- ValidasiException
+WarlokException <|-- StokTidakCukupException
+WarlokException <|-- AksesDitolakException
+
+BaseWarlokServlet <|-- AuthServlet
+BaseWarlokServlet <|-- AdminServlet
+BaseWarlokServlet <|-- KonsumenServlet
+BaseWarlokServlet <|-- MerchantServlet
+BaseWarlokServlet <|-- ApiServlet
+
+' Interface Realization
+JsonSerializable <|.. User
+JsonSerializable <|.. Store
+JsonSerializable <|.. Produk
+JsonSerializable <|.. CartItem
+JsonSerializable <|.. Reservasi
+JsonSerializable <|.. Ulasan
+StokMonitor <|.. Produk
+
+CrudRepository <|.. UserDAO
+CrudRepository <|.. StoreDAO
+CrudRepository <|.. ProdukDAO
+CrudRepository <|.. ReservasiDAO
+CrudRepository <|.. UlasanDAO
+
+' Composition (Strong Has-A)
+Store *-- "1" JamOperasional : composes
+Store *-- "1" KoordinatPeta : composes
+
+' Aggregation (Weak Has-A + Collection)
+Store o-- "0..*" Produk : aggregates
+Store o-- "0..*" Ulasan : aggregates
+KonsumenUser o-- "0..*" CartItem : aggregates
+
+' Association
+MerchantUser "1" --> "0..1" Store : owns
+Reservasi "*" --> "1" User : pemesan
+Reservasi "*" --> "1" Store : warung
+Reservasi "*" --> "1" Produk : barang
+CartItem "*" --> "1" Produk : item
+Ulasan "*" --> "1" User : penulis
+Ulasan "*" --> "1" Store : target
+BaseWarlokServlet --> WarlokService : uses
+WarlokService --> UserDAO
+WarlokService --> StoreDAO
+WarlokService --> ProdukDAO
+WarlokService --> CartDAO
+WarlokService --> ReservasiDAO
+WarlokService --> UlasanDAO
+@enduml

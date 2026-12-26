@@ -1,0 +1,243 @@
+/**
+ * WarLok Frontend JavaScript OOP Module (ES6 Classes)
+ * Berkomunikasi secara asynchronous dengan Java Servlet REST Backend API (/api/*).
+ * Memenuhi rubrik: Backend APIs (Javascript OOP - Beda bahasa Front dan Back).
+ */
+(function (window) {
+    "use strict";
+
+    /**
+     * Kelas OOP 1: Klien HTTP REST API menuju Backend Java Servlet (/api/*)
+     */
+    class WarlokApiClient {
+        constructor(baseContextPath) {
+            this.baseUrl = baseContextPath || "";
+        }
+
+        async getJson(endpoint) {
+            const res = await fetch(this.baseUrl + endpoint, {
+                method: "GET",
+                headers: { "Accept": "application/json" }
+            });
+            return await res.json();
+        }
+
+        async postJson(endpoint, bodyObj) {
+            const res = await fetch(this.baseUrl + endpoint, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Accept": "application/json"
+                },
+                body: JSON.stringify(bodyObj || {})
+            });
+            const data = await res.json();
+            return { ok: res.ok && Boolean(data.ok), status: res.status, data: data };
+        }
+
+        async addToCart(productId, jumlah) {
+            return await this.postJson("/api/cart/add", {
+                product_id: productId,
+                jumlah: jumlah
+            });
+        }
+    }
+
+    /**
+     * Kelas OOP 2: Pengelola Tema (Dark Mode, Ukuran Font A-/A/A+/A++, Jam Live WIB, & Verifikasi 2 Tahap)
+     */
+    class WarlokThemeController {
+        constructor() {
+            this.fontMap = { sm: "14px", md: "16px", lg: "18px", xl: "20px" };
+            this.pendingCallback = null;
+        }
+
+        init() {
+            this.syncFontButtons(localStorage.getItem("warlok_fontsize") || "md");
+            this.syncThemeIcons();
+            this.startLiveClock();
+            this.initProfileDropdown();
+            this.initTwoStepVerification();
+        }
+
+        syncFontButtons(activeSize) {
+            document.querySelectorAll("[data-set-font]").forEach((btn) => {
+                const isMatch = btn.getAttribute("data-set-font") === activeSize;
+                btn.classList.toggle("font-btn-active", isMatch);
+            });
+        }
+
+        setFontSize(size) {
+            if (!this.fontMap[size]) return;
+            localStorage.setItem("warlok_fontsize", size);
+            document.documentElement.style.fontSize = this.fontMap[size];
+            document.documentElement.setAttribute("data-fontsize", size);
+            this.syncFontButtons(size);
+        }
+
+        syncThemeIcons() {
+            const isDark = document.documentElement.classList.contains("dark");
+            document.querySelectorAll(".icon-theme-sun").forEach((el) => el.classList.toggle("hidden", !isDark));
+            document.querySelectorAll(".icon-theme-moon").forEach((el) => el.classList.toggle("hidden", isDark));
+        }
+
+        toggleDarkMode() {
+            const isDark = document.documentElement.classList.toggle("dark");
+            localStorage.setItem("warlok_theme", isDark ? "dark" : "light");
+            this.syncThemeIcons();
+        }
+
+        startLiveClock() {
+            const update = () => {
+                const now = new Date();
+                const dateStr = new Intl.DateTimeFormat("id-ID", {
+                    weekday: "short",
+                    day: "2-digit",
+                    month: "long",
+                    year: "numeric"
+                }).format(now);
+                const timeStr = new Intl.DateTimeFormat("id-ID", {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    second: "2-digit",
+                    hour12: false
+                }).format(now).replace(/\./g, ":") + " WIB";
+
+                document.querySelectorAll(".warlok-live-date").forEach((el) => { el.textContent = dateStr; });
+                document.querySelectorAll(".warlok-live-time").forEach((el) => { el.textContent = timeStr; });
+            };
+            update();
+            setInterval(update, 1000);
+        }
+
+        initProfileDropdown() {
+            const profileBtn = document.getElementById("topProfileDropdownBtn");
+            const profileMenu = document.getElementById("topProfileDropdownMenu");
+            if (profileBtn && profileMenu) {
+                profileBtn.addEventListener("click", (e) => {
+                    e.stopPropagation();
+                    profileMenu.classList.toggle("hidden");
+                });
+                document.addEventListener("click", (e) => {
+                    if (!profileMenu.contains(e.target) && !profileBtn.contains(e.target)) {
+                        profileMenu.classList.add("hidden");
+                    }
+                });
+            }
+        }
+
+        openBantuanModal() {
+            const profileMenu = document.getElementById("topProfileDropdownMenu");
+            if (profileMenu) profileMenu.classList.add("hidden");
+            const dlg = document.getElementById("bantuanModal");
+            if (dlg) dlg.showModal();
+        }
+
+        initTwoStepVerification() {
+            const modal = document.getElementById("twoStepModal");
+            const titleEl = document.getElementById("twoStepTitle");
+            const msgEl = document.getElementById("twoStepMessage");
+            const sumEl = document.getElementById("twoStepSummary");
+            const checkEl = document.getElementById("twoStepCheck");
+            const confirmBtn = document.getElementById("twoStepConfirmBtn");
+            const cancelBtn = document.getElementById("twoStepCancelBtn");
+            const closeBtn = document.getElementById("twoStepCloseBtn");
+
+            if (!modal || !checkEl || !confirmBtn) return;
+
+            checkEl.addEventListener("change", () => {
+                confirmBtn.disabled = !checkEl.checked;
+            });
+
+            const closeTwoStep = () => {
+                modal.close();
+                this.pendingCallback = null;
+            };
+
+            cancelBtn.addEventListener("click", closeTwoStep);
+            closeBtn.addEventListener("click", closeTwoStep);
+
+            confirmBtn.addEventListener("click", () => {
+                if (!checkEl.checked) return;
+                const cb = this.pendingCallback;
+                closeTwoStep();
+                if (typeof cb === "function") cb();
+            });
+
+            this.openConfirmModal = (opts) => {
+                titleEl.textContent = opts.title || "Verifikasi Tindakan Penting";
+                msgEl.textContent = opts.message || "Pastikan seluruh informasi sudah sesuai sebelum melanjutkan.";
+                if (opts.summaryHtml) {
+                    sumEl.innerHTML = opts.summaryHtml;
+                    sumEl.classList.remove("hidden");
+                } else {
+                    sumEl.innerHTML = "";
+                    sumEl.classList.add("hidden");
+                }
+                checkEl.checked = false;
+                confirmBtn.disabled = true;
+                confirmBtn.textContent = opts.confirmText || "Ya, Verifikasi & Lanjutkan";
+                this.pendingCallback = opts.onConfirm || null;
+                modal.showModal();
+            };
+
+            document.addEventListener("submit", (e) => {
+                const form = e.target;
+                if (!(form instanceof HTMLFormElement)) return;
+                if (!form.hasAttribute("data-verify-title")) return;
+                if (form.dataset.verifiedPassed === "1") {
+                    form.dataset.verifiedPassed = "";
+                    return;
+                }
+
+                e.preventDefault();
+
+                let summaryRows = "";
+                if (form.dataset.verifyType === "register") {
+                    const roleVal = form.querySelector('[name="role"]')?.value || "";
+                    const nameVal = form.querySelector('[name="name"]')?.value || "-";
+                    const userVal = form.querySelector('[name="username"]')?.value || "-";
+                    const tokoVal = form.querySelector('[name="nama_toko"]')?.value || "";
+                    summaryRows =
+                        '<p>Peran Dipilih: <b class="uppercase">' + roleVal + "</b></p>" +
+                        "<p>Nama Lengkap: <b>" + nameVal + "</b></p>" +
+                        "<p>Username Login: <b>" + userVal + "</b></p>" +
+                        (roleVal === "merchant" && tokoVal ? "<p>Nama Toko Fisik: <b>" + tokoVal + "</b></p>" : "");
+                } else if (form.dataset.verifySummary) {
+                    summaryRows = '<p class="font-semibold">' + form.dataset.verifySummary + "</p>";
+                }
+
+                this.openConfirmModal({
+                    title: form.getAttribute("data-verify-title"),
+                    message: form.getAttribute("data-verify-message") || "Tindakan ini memerlukan konfirmasi tahap kedua agar tidak terjadi kesalahan input.",
+                    summaryHtml: summaryRows,
+                    confirmText: form.getAttribute("data-verify-button") || "Ya, Verifikasi & Lanjutkan",
+                    onConfirm: () => {
+                        form.dataset.verifiedPassed = "1";
+                        if (typeof form.requestSubmit === "function") {
+                            form.requestSubmit();
+                        } else {
+                            form.submit();
+                        }
+                    }
+                });
+            });
+        }
+    }
+
+    const themeCtrl = new WarlokThemeController();
+    window.WarlokApiClient = WarlokApiClient;
+    window.WarlokThemeController = WarlokThemeController;
+    window.setWarlokFontSize = (s) => themeCtrl.setFontSize(s);
+    window.toggleWarlokDarkMode = () => themeCtrl.toggleDarkMode();
+    window.openBantuanWarung = () => themeCtrl.openBantuanModal();
+    window.warlokConfirm2Step = (opts) => {
+        if (themeCtrl.openConfirmModal) themeCtrl.openConfirmModal(opts);
+    };
+
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", () => themeCtrl.init());
+    } else {
+        themeCtrl.init();
+    }
+})(window);
