@@ -85,7 +85,7 @@
                     <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
                     <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z" />
                 </svg>
-                <span>Titik GPS Kos Saya</span>
+                <span id="locBtnLabel">Lokasi GPS Device Saya</span>
             </button>
         </div>
 
@@ -182,14 +182,24 @@
 
         <!-- Panel Peta Akurat Leaflet.js -->
         <aside id="mapAside" class="hidden rounded-2xl border border-gray-200 bg-white p-4 shadow-sm lg:sticky lg:top-20 lg:block space-y-3">
-            <div class="flex items-center justify-between">
+            <div class="flex items-center justify-between gap-2">
                 <div>
                     <h3 class="text-xs font-extrabold text-[#2C3E50] uppercase tracking-wider">Peta Akurat Leaflet</h3>
                     <p class="text-[11px] text-gray-400">Klik marker warung untuk melihat jam kerja &amp; etalase</p>
                 </div>
-                <button type="button" id="resetMapStoreBtn" onclick="pilihToko(0)" class="hidden text-[11px] font-bold text-[#E74C3C] hover:underline cursor-pointer">
-                    Semua Warung
-                </button>
+                <div class="flex items-center gap-2 shrink-0">
+                    <button type="button" id="fitStoresBtn" class="text-[11px] font-bold text-[#2C3E50] hover:text-[#E74C3C] cursor-pointer" title="Lihat semua warung di peta">
+                        Area Warung
+                    </button>
+                    <button type="button" id="resetMapStoreBtn" onclick="pilihToko(0)" class="hidden text-[11px] font-bold text-[#E74C3C] hover:underline cursor-pointer">
+                        Semua Warung
+                    </button>
+                </div>
+            </div>
+
+            <div id="gpsStatusBadge" class="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-[11px] text-slate-600">
+                <span id="gpsStatusDot" class="w-2 h-2 rounded-full bg-amber-400 shrink-0 animate-pulse"></span>
+                <span id="gpsStatusText" class="truncate">Mendeteksi lokasi GPS asli device...</span>
             </div>
 
             <div id="leafletShowcaseMap" class="border border-gray-200"></div>
@@ -205,7 +215,7 @@
 </div>
 
 <!-- ===== BAR BANDINGKAN HARGA ===== -->
-<div id="cmpbar" class="fixed inset-x-0 bottom-0 z-20 flex translate-y-full items-center justify-center gap-3 bg-[#2C3E50] px-4 py-3 text-white transition-transform shadow-lg">
+<div id="cmpbar" class="fixed inset-x-0 lg:left-64 bottom-0 z-20 flex translate-y-full items-center justify-center gap-3 bg-[#2C3E50] px-4 py-3 text-white transition-transform shadow-lg">
     <span id="cmpn" class="font-bold text-xs sm:text-sm"></span>
     <button id="cmpgo" type="button" class="rounded-lg bg-[#E74C3C] px-4 py-1.5 text-xs sm:text-sm font-bold text-white disabled:opacity-40 hover:opacity-90 cursor-pointer">Bandingkan Harga</button>
     <button id="cmpclr" type="button" class="rounded-lg border border-white/30 px-3 py-1.5 text-xs sm:text-sm hover:bg-white/10 cursor-pointer">Reset</button>
@@ -241,7 +251,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const SVG_BAG = '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor" class="w-3.5 h-3.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>';
 
     const $ = (i) => document.getElementById(i);
-    let userPos = { lat: -6.9733, lng: 107.6305 };
+    let userPos = { lat: -6.9733, lng: 107.6305, accuracy: null, isRealGps: false };
 
     let S = {
         q: $("q") ? $("q").value : "",
@@ -310,8 +320,9 @@ document.addEventListener("DOMContentLoaded", function () {
 
     let userMarker = L.marker([userPos.lat, userPos.lng], { icon: userMarkerIcon })
         .addTo(leafletMap)
-        .bindPopup('<b>Titik Kos Kamu</b><br>Acuan jarak radius warung lokal');
+        .bindPopup('<b>Lokasi Acuan Awal</b><br>Menunggu izin GPS device Anda');
 
+    let gpsAccuracyCircle = null;
     let radiusCircle = null;
     const storeMarkersLayer = L.layerGroup().addTo(leafletMap);
     let storeMarkerById = {};
@@ -698,7 +709,8 @@ document.addEventListener("DOMContentLoaded", function () {
         { val: 500, label: "500 m" },
         { val: 1000, label: "1 km" },
         { val: 2000, label: "2 km" },
-        { val: 5000, label: "5 km" }
+        { val: 5000, label: "5 km" },
+        { val: 10000, label: "10 km" }
     ];
 
     function buildChips() {
@@ -752,31 +764,123 @@ document.addEventListener("DOMContentLoaded", function () {
     $("onlyStock").onchange = (e) => { S.onlyStock = e.target.checked; render(); };
     $("onlyOpen").onchange = (e) => { S.onlyOpen = e.target.checked; render(); };
 
-    $("loc").onclick = () => {
-        if (navigator.geolocation) {
-            navigator.geolocation.getCurrentPosition(
-                (pos) => {
-                    const distFromCampus = haversineMeters(-6.9733, 107.6305, pos.coords.latitude, pos.coords.longitude);
-                    if (distFromCampus <= 15000) {
-                        userPos = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-                    } else {
-                        userPos = { lat: -6.9733, lng: 107.6305 };
-                    }
-                    userMarker.setLatLng([userPos.lat, userPos.lng]);
-                    recalculateDistances();
-                    render();
-                    leafletMap.flyTo([userPos.lat, userPos.lng], 15, { duration: 0.6 });
-                    toast("Peta Leaflet disinkronkan ke titik lokasi kos sekitar kampus.");
-                },
-                () => {
-                    leafletMap.flyTo([userPos.lat, userPos.lng], 15, { duration: 0.6 });
-                    toast("Titik lokasi kos sekitar Telkom University Bojongsoang aktif.");
-                }
-            );
-        } else {
-            leafletMap.flyTo([userPos.lat, userPos.lng], 15, { duration: 0.6 });
+    function updateGpsUi(status, message) {
+        const dot = $("gpsStatusDot");
+        const text = $("gpsStatusText");
+        if (text) text.textContent = message;
+        if (!dot) return;
+        dot.className = "w-2 h-2 rounded-full shrink-0 " + (
+            status === "ok" ? "bg-emerald-500" :
+            status === "loading" ? "bg-amber-400 animate-pulse" :
+            "bg-slate-400"
+        );
+    }
+
+    function applyRealDevicePosition(pos, showToastMsg, flyToUser) {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        const acc = Math.round(pos.coords.accuracy || 0);
+
+        userPos = { lat: lat, lng: lng, accuracy: acc, isRealGps: true };
+        userMarker.setLatLng([lat, lng]);
+        userMarker.bindPopup(
+            '<div style="font-family:\'Plus Jakarta Sans\',sans-serif;font-size:12px;line-height:1.45;">' +
+                '<b>Lokasi Asli Device Anda (GPS)</b><br>' +
+                'Lat: <code>' + lat.toFixed(6) + '</code><br>' +
+                'Lng: <code>' + lng.toFixed(6) + '</code>' +
+                (acc > 0 ? '<br>Akurasi: &plusmn;' + acc + ' m' : '') +
+            '</div>'
+        );
+
+        if (gpsAccuracyCircle) {
+            leafletMap.removeLayer(gpsAccuracyCircle);
+            gpsAccuracyCircle = null;
         }
+        if (acc > 0) {
+            gpsAccuracyCircle = L.circle([lat, lng], {
+                radius: Math.min(acc, 500),
+                color: '#2563EB',
+                weight: 1.2,
+                fillColor: '#3B82F6',
+                fillOpacity: 0.12
+            }).addTo(leafletMap);
+        }
+
+        recalculateDistances();
+        render();
+
+        updateGpsUi(
+            "ok",
+            "GPS Asli Aktif (" + lat.toFixed(5) + ", " + lng.toFixed(5) + ")" + (acc > 0 ? " ±" + acc + " m" : "")
+        );
+
+        if (flyToUser) {
+            leafletMap.flyTo([lat, lng], 15, { duration: 0.6 });
+            userMarker.openPopup();
+        }
+        if (showToastMsg) {
+            toast("Lokasi GPS asli device terdeteksi (" + lat.toFixed(5) + ", " + lng.toFixed(5) + "). Jarak warung diperbarui.");
+        }
+    }
+
+    function detectDeviceGps(showToastMsg, flyToUser) {
+        if (!navigator.geolocation) {
+            updateGpsUi("error", "Browser ini tidak mendukung Geolocation GPS.");
+            if (showToastMsg) toast("Browser Anda tidak mendukung fitur GPS Geolocation.");
+            return;
+        }
+        if (!window.isSecureContext) {
+            updateGpsUi("error", "GPS butuh akses HTTPS atau localhost.");
+            if (showToastMsg) toast("Akses GPS browser memerlukan localhost atau HTTPS.");
+            return;
+        }
+
+        const labelEl = $("locBtnLabel");
+        if (labelEl) labelEl.textContent = "Mendeteksi GPS...";
+        updateGpsUi("loading", "Mencari lokasi GPS asli device...");
+
+        navigator.geolocation.getCurrentPosition(
+            (pos) => {
+                if (labelEl) labelEl.textContent = "Lokasi GPS Device Saya";
+                applyRealDevicePosition(pos, showToastMsg, flyToUser);
+            },
+            (err) => {
+                if (labelEl) labelEl.textContent = "Lokasi GPS Device Saya";
+                let msg = "Gagal membaca GPS device. Menggunakan titik acuan awal.";
+                if (err && err.code === 1) {
+                    msg = "Izin lokasi ditolak browser. Aktifkan izin GPS di browser Anda.";
+                } else if (err && err.code === 2) {
+                    msg = "Sinyal lokasi device tidak tersedia saat ini.";
+                } else if (err && err.code === 3) {
+                    msg = "Waktu deteksi GPS habis. Coba klik tombol Lokasi GPS lagi.";
+                }
+                updateGpsUi("error", msg);
+                if (showToastMsg) {
+                    toast(msg);
+                    leafletMap.flyTo([userPos.lat, userPos.lng], 15, { duration: 0.6 });
+                }
+            },
+            {
+                enableHighAccuracy: true,
+                timeout: 12000,
+                maximumAge: 0
+            }
+        );
+    }
+
+    $("loc").onclick = () => {
+        detectDeviceGps(true, true);
     };
+
+    const fitStoresBtn = $("fitStoresBtn");
+    if (fitStoresBtn) {
+        fitStoresBtn.onclick = () => {
+            const vis = filteredStores();
+            if (!vis.length) return;
+            const bounds = L.latLngBounds(vis.map((st) => [st.lat, st.lng]));
+            leafletMap.fitBounds(bounds, { padding: [24, 24], maxZoom: 15 });
+        };
+    }
 
     const segEl = document.querySelector(".seg");
     if (segEl) {
@@ -870,7 +974,17 @@ document.addEventListener("DOMContentLoaded", function () {
     $("dclose").onclick = () => $("dlg").close();
 
     render();
-    setTimeout(() => leafletMap.invalidateSize(), 200);
+    setTimeout(() => {
+        leafletMap.invalidateSize();
+        if (S.storeId && storeMarkerById[S.storeId]) {
+            const st = STORES.find((x) => x.id === S.storeId);
+            if (st) {
+                leafletMap.flyTo([st.lat, st.lng], 16, { duration: 0.4 });
+                storeMarkerById[S.storeId].openPopup();
+            }
+        }
+    }, 200);
+    detectDeviceGps(false, S.storeId === 0);
 });
 </script>
 

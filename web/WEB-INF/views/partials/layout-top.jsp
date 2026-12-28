@@ -42,7 +42,7 @@
 <div class="min-h-screen flex flex-col lg:flex-row">
 
     <!-- ================= 1. SIDEBAR KIRI (MENU UTAMA SESUAI ROLE) ================= -->
-    <aside class="w-full lg:w-64 bg-[#2C3E50] text-white flex flex-col justify-between p-4 shrink-0 lg:min-h-screen">
+    <aside class="warlok-sidebar w-full lg:w-64 bg-[#2C3E50] text-white flex flex-col justify-between p-4 shrink-0 lg:fixed lg:inset-y-0 lg:left-0 lg:h-screen lg:overflow-y-auto lg:z-40">
         <div>
             <!-- Logo Aplikasi -->
             <div class="flex items-center gap-3 pb-4 border-b border-slate-600">
@@ -198,7 +198,7 @@
     </aside>
 
     <!-- ================= 2. AREA KANAN (HEADER & KONTEN JSP) ================= -->
-    <div class="flex-1 flex flex-col min-h-screen min-w-0">
+    <div class="flex-1 flex flex-col min-h-screen min-w-0 lg:ml-64">
 
         <!-- Header Atas dengan Ukuran Font, Dark Mode, Waktu Live, & Dropdown Profil -->
         <header class="bg-white border-b border-gray-200 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-30">
