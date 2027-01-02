@@ -23,6 +23,7 @@ public class Reservasi extends BaseEntity implements JsonSerializable {
     private String metodeBayar;
     private String status;
     private Timestamp batasAmbil;
+    private boolean sudahDiulas;
 
     // Association ke User pemesan, Store warung, dan Produk barang
     private User user;
@@ -43,6 +44,10 @@ public class Reservasi extends BaseEntity implements JsonSerializable {
 
     public boolean isAktif() {
         return "pending".equalsIgnoreCase(status) || "ready".equalsIgnoreCase(status);
+    }
+
+    public boolean isBisaDiulas() {
+        return "completed".equalsIgnoreCase(status) && !sudahDiulas;
     }
 
     public String getBatasAmbilJamWib() {
@@ -164,6 +169,14 @@ public class Reservasi extends BaseEntity implements JsonSerializable {
 
     public void setBatasAmbil(Timestamp batasAmbil) {
         this.batasAmbil = batasAmbil;
+    }
+
+    public boolean isSudahDiulas() {
+        return sudahDiulas;
+    }
+
+    public void setSudahDiulas(boolean sudahDiulas) {
+        this.sudahDiulas = sudahDiulas;
     }
 
     public User getUser() {

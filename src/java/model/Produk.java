@@ -9,13 +9,8 @@ import util.JsonUtil;
 
 /**
  * Kelas Produk merepresentasikan barang kebutuhan harian yang dijual di warung lokal.
- * Menerapkan:
- * - Inheritance: extends BaseEntity
- * - Multiple Interfaces: implements StokMonitor, JsonSerializable
- * - Enkapsulasi: seluruh atribut private dengan getter/setter
- * - Static: urutanSku & generateSKU()
- * - Exceptions: validasi() throws WarlokException
- * - Association: referensi ke objek Store tempat produk dijual
+ * Menyimpan Rating Produk tersendiri (dihitung khusus dari ulasan pembeli terverifikasi).
+ * Menerapkan: Inheritance, Multiple Interfaces (StokMonitor, JsonSerializable), Enkapsulasi, Static, Exceptions, Association.
  */
 public class Produk extends BaseEntity implements StokMonitor, JsonSerializable {
 
@@ -28,8 +23,10 @@ public class Produk extends BaseEntity implements StokMonitor, JsonSerializable 
     private int stokMinimum;
     private String gambar;
     private boolean aktif;
-    private int voteSesuai;
-    private int voteKosong;
+
+    // Rating Produk tersendiri (dari transaksi reservasi yang sudah selesai & diulas)
+    private double ratingProduk;
+    private int jumlahUlasanProduk;
 
     // Association ke Store pemilik produk
     private Store store;
@@ -43,6 +40,8 @@ public class Produk extends BaseEntity implements StokMonitor, JsonSerializable 
         this.satuan = "Bungkus (Satuan)";
         this.stokMinimum = 5;
         this.aktif = true;
+        this.ratingProduk = 0.0;
+        this.jumlahUlasanProduk = 0;
     }
 
     public static synchronized String generateSKU(String namaProduk) {
@@ -103,15 +102,10 @@ public class Produk extends BaseEntity implements StokMonitor, JsonSerializable 
 
     @Override
     public int hitungSkorAkurasi() {
-        int total = voteSesuai + voteKosong;
-        if (total <= 0) {
+        if (jumlahUlasanProduk <= 0) {
             return 100;
         }
-        return (int) Math.round((voteSesuai * 100.0) / total);
-    }
-
-    public boolean isDilaporkanKosong() {
-        return voteKosong > voteSesuai || (!aktif && voteKosong > 0);
+        return (int) Math.round((ratingProduk / 5.0) * 100.0);
     }
 
     public String getImageUrl(String contextPath) {
@@ -129,7 +123,7 @@ public class Produk extends BaseEntity implements StokMonitor, JsonSerializable 
         String address = (store != null) ? store.getAlamatKoordinat() : "";
         double lat = (store != null) ? store.getLatitude() : -6.9740;
         double lng = (store != null) ? store.getLongitude() : 107.6308;
-        double rate = (store != null) ? store.getAverageRating() : 4.5;
+        double storeRate = (store != null) ? store.getAverageRating() : 0.0;
         int dist = (store != null) ? store.getJarakMeter() : 250;
         int open = (store != null && store.isOperatingNow()) ? 1 : 0;
         String jamKerja = (store != null) ? store.getJamKerjaLabel() : "07:00 - 22:00 WIB";
@@ -147,7 +141,10 @@ public class Produk extends BaseEntity implements StokMonitor, JsonSerializable 
                 + "\"lat\":" + String.format(Locale.US, "%.7f", lat) + ","
                 + "\"lng\":" + String.format(Locale.US, "%.7f", lng) + ","
                 + "\"ver\":1,"
-                + "\"rate\":" + String.format(Locale.US, "%.1f", rate) + ","
+                + "\"rate\":" + String.format(Locale.US, "%.1f", jumlahUlasanProduk > 0 ? ratingProduk : storeRate) + ","
+                + "\"product_rate\":" + String.format(Locale.US, "%.1f", ratingProduk) + ","
+                + "\"product_review_count\":" + jumlahUlasanProduk + ","
+                + "\"store_rate\":" + String.format(Locale.US, "%.1f", storeRate) + ","
                 + "\"dist\":" + dist + ","
                 + "\"open\":" + open + ","
                 + "\"jam_kerja\":" + JsonUtil.quote(jamKerja) + ","
@@ -163,8 +160,7 @@ public class Produk extends BaseEntity implements StokMonitor, JsonSerializable 
                 + "\"kategori\":" + JsonUtil.quote(kategori) + ","
                 + "\"gambar\":" + JsonUtil.quote(gambar != null ? gambar : "") + ","
                 + "\"img\":" + JsonUtil.quote(getImageUrl(contextPath)) + ","
-                + "\"resolved_img\":" + JsonUtil.quote(getImageUrl(contextPath)) + ","
-                + "\"rep\":" + voteKosong
+                + "\"resolved_img\":" + JsonUtil.quote(getImageUrl(contextPath))
                 + "}";
     }
 
@@ -240,20 +236,20 @@ public class Produk extends BaseEntity implements StokMonitor, JsonSerializable 
         this.aktif = aktif;
     }
 
-    public int getVoteSesuai() {
-        return voteSesuai;
+    public double getRatingProduk() {
+        return ratingProduk;
     }
 
-    public void setVoteSesuai(int voteSesuai) {
-        this.voteSesuai = voteSesuai;
+    public void setRatingProduk(double ratingProduk) {
+        this.ratingProduk = Math.round(ratingProduk * 10.0) / 10.0;
     }
 
-    public int getVoteKosong() {
-        return voteKosong;
+    public int getJumlahUlasanProduk() {
+        return jumlahUlasanProduk;
     }
 
-    public void setVoteKosong(int voteKosong) {
-        this.voteKosong = voteKosong;
+    public void setJumlahUlasanProduk(int jumlahUlasanProduk) {
+        this.jumlahUlasanProduk = jumlahUlasanProduk;
     }
 
     public Store getStore() {

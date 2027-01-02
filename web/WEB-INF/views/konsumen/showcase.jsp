@@ -105,7 +105,8 @@
             <select id="sort" class="rounded-lg border border-gray-300 bg-[#F5F5F5] px-2.5 py-1.5 font-semibold text-[#2C3E50] focus:border-[#E74C3C] focus:outline-none">
                 <option value="dist">Warung Terdekat</option>
                 <option value="price">Harga Termurah</option>
-                <option value="rate">Rating Tertinggi</option>
+                <option value="product_rate">Rating Produk Tertinggi</option>
+                <option value="store_rate">Rating Toko Tertinggi</option>
             </select>
             <label class="flex items-center gap-1.5 cursor-pointer select-none font-semibold">
                 <input type="checkbox" id="onlyStock" class="accent-[#E74C3C] w-4 h-4"> Stok tersedia
@@ -358,6 +359,11 @@ document.addEventListener("DOMContentLoaded", function () {
                         (st.open ? 'Sedang Buka' : 'Sedang Tutup') + ' &bull; ' + st.jam_kerja +
                     '</div>' +
                     '<div style="font-size:11px;margin-top:2px;">' + st.hari_operasional + ' &bull; Jarak <b>' + km(st.dist) + '</b></div>' +
+                    '<div style="font-size:11px;margin-top:2px;color:#b45309;font-weight:700;">' +
+                        (st.review_count > 0
+                            ? ('Rating Toko &#9733; ' + Number(st.rate).toFixed(1) + ' &bull; Produk &#9733; ' + Number(st.product_rate).toFixed(1))
+                            : 'Belum ada ulasan pembeli') +
+                    '</div>' +
                     '<button type="button" onclick="pilihToko(' + st.id + ', true)" style="margin-top:8px;width:100%;padding:6px 10px;border-radius:8px;background:#E74C3C;color:#fff;font-weight:700;font-size:11px;border:0;cursor:pointer;">' +
                         (isSelected ? 'Tampilkan Semua Warung' : 'Buka Etalase Warung Ini') +
                     '</button>' +
@@ -437,7 +443,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
         r.sort((a, b) => {
             if (S.sort === "price") return a.price - b.price;
-            if (S.sort === "rate") return b.rate - a.rate;
+            if (S.sort === "product_rate") return (b.product_rate - a.product_rate) || (b.product_review_count - a.product_review_count);
+            if (S.sort === "store_rate") return b.store_rate - a.store_rate;
             return a.dist - b.dist;
         });
         return r;
@@ -500,7 +507,7 @@ document.addEventListener("DOMContentLoaded", function () {
                     SVG_CLOCK + '<span>' + st.jam_kerja + '</span>' +
                 '</p>' +
                 '<div class="flex items-center justify-between text-[11px] ' + (active ? 'text-slate-200' : 'text-gray-600') + ' mt-2 pt-1.5 border-t ' + (active ? 'border-white/10' : 'border-slate-100') + '">' +
-                    '<span class="inline-flex items-center gap-1">' + km(st.dist) + ' &bull; ' + SVG_STAR + ' ' + Number(st.rate).toFixed(1) + '</span>' +
+                    '<span class="inline-flex items-center gap-1">' + km(st.dist) + ' &bull; ' + SVG_STAR + ' ' + (st.review_count > 0 ? ('Toko ' + Number(st.rate).toFixed(1)) : 'Baru') + '</span>' +
                     '<span class="font-bold ' + (active ? 'text-[#ff8a7e]' : 'text-[#E74C3C]') + '">' + st.ready_products + ' produk</span>' +
                 '</div>' +
             '</button>';
@@ -538,7 +545,7 @@ document.addEventListener("DOMContentLoaded", function () {
                         '</div>' +
                         '<h3 class="text-lg font-extrabold text-[#2C3E50]">' + st.name + '</h3>' +
                         '<p class="text-gray-600 font-semibold">Jam Kerja: ' + st.hari_operasional + ' &bull; ' + st.jam_kerja + '</p>' +
-                        '<p class="text-gray-500">' + st.address + ' &bull; Jarak <b>' + km(st.dist) + '</b> &bull; Rating <b>' + Number(st.rate).toFixed(1) + '</b></p>' +
+                        '<p class="text-gray-500">' + st.address + ' &bull; Jarak <b>' + km(st.dist) + '</b> &bull; Rating Toko <b>' + (st.review_count > 0 ? Number(st.rate).toFixed(1) : 'Baru') + '</b> &bull; Rating Produk <b>' + (st.review_count > 0 ? Number(st.product_rate).toFixed(1) : 'Baru') + '</b></p>' +
                     '</div>' +
                 '</div>' +
                 '<div class="flex flex-wrap gap-2 text-xs shrink-0">' +
@@ -572,13 +579,20 @@ document.addEventListener("DOMContentLoaded", function () {
                         '<button type="button" onclick="pilihToko(' + d.store_id + ', true)" class="text-xs font-bold text-[#E74C3C] hover:underline text-left cursor-pointer block truncate">' +
                             d.store +
                         '</button>' +
-                        '<div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-gray-500">' +
+                        '<div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-gray-500">' +
                             '<span class="inline-flex items-center gap-0.5 font-semibold text-[#2C3E50]">' + SVG_PIN + '<span>' + km(d.dist) + '</span></span>' +
-                            '<span class="inline-flex items-center gap-0.5 font-semibold">' + SVG_STAR + '<span>' + Number(d.rate).toFixed(1) + '</span></span>' +
                             '<span class="inline-flex items-center gap-1 font-bold ' + (d.open ? 'text-emerald-600' : 'text-red-500') + '">' +
                                 '<span class="w-1.5 h-1.5 rounded-full ' + (d.open ? 'bg-emerald-500' : 'bg-red-500') + '"></span>' +
                                 '<span>' + (d.open ? 'Buka' : 'Tutup') + '</span>' +
                             '</span>' +
+                        '</div>' +
+                        '<div class="flex flex-wrap items-center gap-1.5 text-[10px]">' +
+                            (d.product_review_count > 0
+                                ? '<span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800 font-bold" title="Rating khusus produk ini">' + SVG_STAR + '<span>Produk ' + Number(d.product_rate).toFixed(1) + ' (' + d.product_review_count + ')</span></span>'
+                                : '<span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 font-semibold" title="Belum ada ulasan pembeli untuk produk ini">Produk: Baru</span>') +
+                            (d.store_rate > 0
+                                ? '<span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-slate-100 text-[#2C3E50] font-bold" title="Rating pelayanan toko">' + SVG_STAR + '<span>Toko ' + Number(d.store_rate).toFixed(1) + '</span></span>'
+                                : '<span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 font-semibold">Toko: Baru</span>') +
                         '</div>' +
                         '<p class="text-[11px] text-gray-500 flex items-center gap-1">' + SVG_CLOCK + '<span>Jam Kerja: ' + d.jam_kerja + '</span></p>' +
                     '</div>' +
@@ -673,7 +687,8 @@ document.addEventListener("DOMContentLoaded", function () {
         const items = S.cmp.map((id) => DATA.find((d) => d.id === id)).filter(Boolean);
         const minP = Math.min.apply(null, items.map((d) => d.price));
         const minD = Math.min.apply(null, items.map((d) => d.dist));
-        const maxR = Math.max.apply(null, items.map((d) => d.rate));
+        const maxProdR = Math.max.apply(null, items.map((d) => d.product_rate || 0));
+        const maxStoreR = Math.max.apply(null, items.map((d) => d.store_rate || 0));
         const TD = "border-b border-[#2C3E50]/10 px-3 py-2.5 text-xs ";
         const BEST = "bg-[#fdecea] font-bold ";
         const row = (label, f) => '<tr><th scope="row" class="' + TD + 'w-28 text-left font-semibold text-[#2C3E50]/60">' + label + '</th>' + items.map(f).join("") + '</tr>';
@@ -686,7 +701,14 @@ document.addEventListener("DOMContentLoaded", function () {
             row("Jarak", (d) => '<td class="' + TD + (d.dist === minD ? BEST : '') + '">' + km(d.dist) + (d.dist === minD ? ' (Terdekat)' : '') + '</td>') +
             row("Jam Kerja", (d) => '<td class="' + TD + '">' + d.jam_kerja + '</td>') +
             row("Stok", (d) => { const s = stk(d.stock); return '<td class="' + TD + '"><span class="rounded-md px-2 py-0.5 text-xs font-bold ' + s[1] + '">' + s[0] + '</span></td>'; }) +
-            row("Rating", (d) => '<td class="' + TD + (d.rate === maxR ? BEST : '') + '"><span class="inline-flex items-center gap-1">' + SVG_STAR + '<span>' + Number(d.rate).toFixed(1) + '</span></span></td>') +
+            row("Rating Produk", (d) => '<td class="' + TD + (maxProdR > 0 && d.product_rate === maxProdR ? BEST : '') + '">' +
+                (d.product_review_count > 0
+                    ? '<span class="inline-flex items-center gap-1">' + SVG_STAR + '<span>' + Number(d.product_rate).toFixed(1) + ' (' + d.product_review_count + ')</span></span>'
+                    : '<span class="text-gray-400">Belum diulas</span>') + '</td>') +
+            row("Rating Toko", (d) => '<td class="' + TD + (maxStoreR > 0 && d.store_rate === maxStoreR ? BEST : '') + '">' +
+                (d.store_rate > 0
+                    ? '<span class="inline-flex items-center gap-1">' + SVG_STAR + '<span>' + Number(d.store_rate).toFixed(1) + '</span></span>'
+                    : '<span class="text-gray-400">Baru</span>') + '</td>') +
             row("Aksi", (d) => '<td class="' + TD + '"><button type="button" data-a="modal-cart" data-id="' + d.id + '" class="px-3 py-1.5 rounded-lg bg-[#E74C3C] text-white font-bold cursor-pointer"' + (d.stock === 0 || !d.open ? ' disabled' : '') + '>Simpan Reservasi</button></td>') +
             '</table>';
         $("dlg").showModal();

@@ -12,10 +12,21 @@ import model.Store;
 
 /**
  * Data Access Object untuk tabel products pada database PBO_warlok.
+ * Menghidrasi rata-rata Rating Produk tersendiri dari ulasan pembeli terverifikasi.
  */
 public class ProdukDAO implements CrudRepository<Produk> {
 
+    private static final String SELECT_WITH_RATING
+            = "SELECT p.*, COALESCE(rs.avg_rating_produk, 0) AS avg_rating_produk, COALESCE(rs.cnt_ulasan, 0) AS cnt_ulasan "
+            + "FROM products p "
+            + "LEFT JOIN (SELECT product_id, AVG(rating_produk) AS avg_rating_produk, COUNT(*) AS cnt_ulasan "
+            + "FROM reviews GROUP BY product_id) rs ON rs.product_id = p.id ";
+
     public static Produk mapProdukRow(ResultSet rs) throws SQLException {
+        return mapProdukRow(rs, false);
+    }
+
+    public static Produk mapProdukRow(ResultSet rs, boolean includeRatingStats) throws SQLException {
         Produk p = new Produk();
         p.setId(rs.getInt("id"));
         p.setStoreId(rs.getInt("store_id"));
@@ -28,26 +39,32 @@ public class ProdukDAO implements CrudRepository<Produk> {
         p.setStokMinimum(rs.getInt("stok_minimum"));
         p.setGambar(rs.getString("gambar"));
         p.setAktif(rs.getInt("is_aktif") == 1);
-        p.setVoteSesuai(rs.getInt("vote_sesuai"));
-        p.setVoteKosong(rs.getInt("vote_kosong"));
         p.setCreatedAt(rs.getTimestamp("created_at"));
         p.setUpdatedAt(rs.getTimestamp("updated_at"));
+        if (includeRatingStats) {
+            p.setRatingProduk(rs.getDouble("avg_rating_produk"));
+            p.setJumlahUlasanProduk(rs.getInt("cnt_ulasan"));
+        }
         return p;
     }
 
     @Override
     public Produk findById(int id) {
-        String sql = "SELECT p.*, s.user_id AS s_user_id, s.nama_toko, s.alamat_koordinat, s.latitude, s.longitude, "
+        String sql = "SELECT p.*, COALESCE(rs.avg_rating_produk, 0) AS avg_rating_produk, COALESCE(rs.cnt_ulasan, 0) AS cnt_ulasan, "
+                + "s.user_id AS s_user_id, s.nama_toko, s.alamat_koordinat, s.latitude, s.longitude, "
                 + "s.nomor_legalitas, s.jarak_meter, s.sudut_peta, s.is_buka, s.jam_buka, s.jam_tutup, "
                 + "s.hari_operasional, s.target_bulanan, u.status_verifikasi "
-                + "FROM products p JOIN stores s ON s.id = p.store_id JOIN users u ON u.id = s.user_id "
+                + "FROM products p "
+                + "LEFT JOIN (SELECT product_id, AVG(rating_produk) AS avg_rating_produk, COUNT(*) AS cnt_ulasan "
+                + "FROM reviews GROUP BY product_id) rs ON rs.product_id = p.id "
+                + "JOIN stores s ON s.id = p.store_id JOIN users u ON u.id = s.user_id "
                 + "WHERE p.id = ? LIMIT 1";
         try (JDBC db = new JDBC();
              PreparedStatement ps = db.getConnection().prepareStatement(sql)) {
             ps.setInt(1, id);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
-                    Produk p = mapProdukRow(rs);
+                    Produk p = mapProdukRow(rs, true);
                     Store st = new Store(p.getStoreId(), rs.getInt("s_user_id"),
                             rs.getString("nama_toko"), rs.getString("alamat_koordinat"));
                     st.setLatitude(rs.getDouble("latitude"));
@@ -73,12 +90,12 @@ public class ProdukDAO implements CrudRepository<Produk> {
     @Override
     public List<Produk> findAll() {
         List<Produk> list = new ArrayList<>();
-        String sql = "SELECT * FROM products ORDER BY id DESC";
+        String sql = SELECT_WITH_RATING + "ORDER BY p.id DESC";
         try (JDBC db = new JDBC();
              PreparedStatement ps = db.getConnection().prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
-                list.add(mapProdukRow(rs));
+                list.add(mapProdukRow(rs, true));
             }
         } catch (SQLException e) {
             e.printStackTrace();
@@ -88,13 +105,13 @@ public class ProdukDAO implements CrudRepository<Produk> {
 
     public List<Produk> findByStoreId(int storeId) {
         List<Produk> list = new ArrayList<>();
-        String sql = "SELECT * FROM products WHERE store_id = ? ORDER BY id DESC";
+        String sql = SELECT_WITH_RATING + "WHERE p.store_id = ? ORDER BY p.id DESC";
         try (JDBC db = new JDBC();
              PreparedStatement ps = db.getConnection().prepareStatement(sql)) {
             ps.setInt(1, storeId);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    list.add(mapProdukRow(rs));
+                    list.add(mapProdukRow(rs, true));
                 }
             }
         } catch (SQLException e) {
@@ -105,13 +122,13 @@ public class ProdukDAO implements CrudRepository<Produk> {
 
     public List<Produk> findUrgentByStoreId(int storeId) {
         List<Produk> list = new ArrayList<>();
-        String sql = "SELECT * FROM products WHERE store_id = ? AND stok <= stok_minimum ORDER BY stok ASC";
+        String sql = SELECT_WITH_RATING + "WHERE p.store_id = ? AND p.stok <= p.stok_minimum ORDER BY p.stok ASC";
         try (JDBC db = new JDBC();
              PreparedStatement ps = db.getConnection().prepareStatement(sql)) {
             ps.setInt(1, storeId);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    list.add(mapProdukRow(rs));
+                    list.add(mapProdukRow(rs, true));
                 }
             }
         } catch (SQLException e) {
@@ -122,14 +139,14 @@ public class ProdukDAO implements CrudRepository<Produk> {
 
     public List<Produk> findRecentByStoreId(int storeId, int limit) {
         List<Produk> list = new ArrayList<>();
-        String sql = "SELECT * FROM products WHERE store_id = ? ORDER BY updated_at DESC, id DESC LIMIT ?";
+        String sql = SELECT_WITH_RATING + "WHERE p.store_id = ? ORDER BY cnt_ulasan DESC, avg_rating_produk DESC, p.updated_at DESC LIMIT ?";
         try (JDBC db = new JDBC();
              PreparedStatement ps = db.getConnection().prepareStatement(sql)) {
             ps.setInt(1, storeId);
             ps.setInt(2, limit);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    list.add(mapProdukRow(rs));
+                    list.add(mapProdukRow(rs, true));
                 }
             }
         } catch (SQLException e) {
@@ -138,49 +155,15 @@ public class ProdukDAO implements CrudRepository<Produk> {
         return list;
     }
 
-    public List<Produk> findByStoreOrderByVoteKosong(int storeId) {
+    public List<Produk> findByStoreOrderByRating(int storeId) {
         List<Produk> list = new ArrayList<>();
-        String sql = "SELECT * FROM products WHERE store_id = ? ORDER BY vote_kosong DESC, id DESC";
+        String sql = SELECT_WITH_RATING + "WHERE p.store_id = ? ORDER BY cnt_ulasan DESC, avg_rating_produk DESC, p.id DESC";
         try (JDBC db = new JDBC();
              PreparedStatement ps = db.getConnection().prepareStatement(sql)) {
             ps.setInt(1, storeId);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    list.add(mapProdukRow(rs));
-                }
-            }
-        } catch (SQLException e) {
-            e.printStackTrace();
-        }
-        return list;
-    }
-
-    public List<Produk> findProductsForVoting(Integer storeId, int limit) {
-        List<Produk> list = new ArrayList<>();
-        StringBuilder sql = new StringBuilder(
-                "SELECT p.*, s.user_id AS s_user_id, s.nama_toko, s.alamat_koordinat "
-                + "FROM products p JOIN stores s ON s.id = p.store_id JOIN users u ON u.id = s.user_id "
-                + "WHERE u.status_verifikasi = 'approved' "
-        );
-        if (storeId != null && storeId > 0) {
-            sql.append("AND p.store_id = ? ");
-        }
-        sql.append("ORDER BY p.id DESC LIMIT ?");
-
-        try (JDBC db = new JDBC();
-             PreparedStatement ps = db.getConnection().prepareStatement(sql.toString())) {
-            int idx = 1;
-            if (storeId != null && storeId > 0) {
-                ps.setInt(idx++, storeId);
-            }
-            ps.setInt(idx, limit);
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    Produk p = mapProdukRow(rs);
-                    Store st = new Store(p.getStoreId(), rs.getInt("s_user_id"),
-                            rs.getString("nama_toko"), rs.getString("alamat_koordinat"));
-                    p.setStore(st);
-                    list.add(p);
+                    list.add(mapProdukRow(rs, true));
                 }
             }
         } catch (SQLException e) {
@@ -256,33 +239,6 @@ public class ProdukDAO implements CrudRepository<Produk> {
             ps.setInt(2, storeId);
             return ps.executeUpdate() > 0;
         }
-    }
-
-    public void incrementVote(int productId, boolean isSesuai) throws SQLException {
-        String sql = isSesuai
-                ? "UPDATE products SET vote_sesuai = vote_sesuai + 1 WHERE id = ?"
-                : "UPDATE products SET vote_kosong = vote_kosong + 1 WHERE id = ?";
-        try (JDBC db = new JDBC();
-             PreparedStatement ps = db.getConnection().prepareStatement(sql)) {
-            ps.setInt(1, productId);
-            ps.executeUpdate();
-        }
-    }
-
-    public int[] getVoteSummaryByStore(int storeId) {
-        String sql = "SELECT COALESCE(SUM(vote_sesuai), 0) AS vs, COALESCE(SUM(vote_kosong), 0) AS vk FROM products WHERE store_id = ?";
-        try (JDBC db = new JDBC();
-             PreparedStatement ps = db.getConnection().prepareStatement(sql)) {
-            ps.setInt(1, storeId);
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    return new int[]{rs.getInt("vs"), rs.getInt("vk")};
-                }
-            }
-        } catch (SQLException e) {
-            e.printStackTrace();
-        }
-        return new int[]{0, 0};
     }
 
     public int countAll() {

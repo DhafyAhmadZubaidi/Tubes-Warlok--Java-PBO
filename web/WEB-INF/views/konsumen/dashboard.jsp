@@ -143,7 +143,7 @@
                                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-3.5 h-3.5">
                                         <path fill-rule="evenodd" d="M10.788 3.21c.448-1.077 1.976-1.077 2.424 0l2.082 5.006 5.404.434c1.164.093 1.636 1.545.749 2.305l-4.117 3.527 1.257 5.273c.271 1.136-.964 2.033-1.96 1.425L12 18.354 7.373 21.18c-.996.608-2.231-.29-1.96-1.425l1.257-5.273-4.117-3.527c-.887-.76-.415-2.212.749-2.305l5.404-.434 2.082-5.005Z" clip-rule="evenodd" />
                                     </svg>
-                                    <span><%= t.getAverageRating() %></span>
+                                    <span><%= t.getAverageRating() > 0 ? ("Toko " + t.getAverageRating()) : "Baru" %></span>
                                 </span>
                             </p>
                         </div>
@@ -193,9 +193,24 @@
                         <span class="font-bold text-[#2C3E50] ml-2"><%= item.getProduct() != null ? FormatUtil.esc(item.getProduct().getNama()) : "-" %></span>
                         <p class="text-gray-500 mt-0.5"><%= item.getStore() != null ? FormatUtil.esc(item.getStore().getNama()) : "-" %> &bull; x<%= item.getJumlah() %> &bull; Rp <%= FormatUtil.rupiahNumber(item.getTotalHarga()) %></p>
                     </div>
-                    <span class="px-3 py-1 rounded-full font-bold uppercase text-[10px] <%= badgeCls %>">
-                        <%= FormatUtil.esc(item.getStatus()) %>
-                    </span>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <span class="px-3 py-1 rounded-full font-bold uppercase text-[10px] <%= badgeCls %>">
+                            <%= FormatUtil.esc(item.getStatus()) %>
+                        </span>
+                        <% if (item.isBisaDiulas()) { %>
+                            <a href="<%= ctx %>/konsumen/ulasan?reservation_id=<%= item.getId() %>"
+                               class="px-2.5 py-1 rounded-full bg-amber-500 hover:bg-amber-600 text-white font-bold text-[10px] inline-flex items-center gap-1 transition">
+                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-3 h-3">
+                                    <path fill-rule="evenodd" d="M10.788 3.21c.448-1.077 1.976-1.077 2.424 0l2.082 5.006 5.404.434c1.164.093 1.636 1.545.749 2.305l-4.117 3.527 1.257 5.273c.271 1.136-.964 2.033-1.96 1.425L12 18.354 7.373 21.18c-.996.608-2.231-.29-1.96-1.425l1.257-5.273-4.117-3.527c-.887-.76-.415-2.212.749-2.305l5.404-.434 2.082-5.005Z" clip-rule="evenodd" />
+                                </svg>
+                                <span>Beri Ulasan</span>
+                            </a>
+                        <% } else if ("completed".equalsIgnoreCase(item.getStatus()) && item.isSudahDiulas()) { %>
+                            <span class="px-2.5 py-1 rounded-full bg-slate-200 text-slate-600 font-bold text-[10px]">
+                                Sudah Diulas
+                            </span>
+                        <% } %>
+                    </div>
                 </div>
             <%     }
                } else { %>
@@ -210,7 +225,7 @@
             <div class="flex items-center justify-between mb-4">
                 <div>
                     <h3 class="font-extrabold text-[#2C3E50] text-base">Suara Komunitas</h3>
-                    <p class="text-xs text-slate-400 font-medium">Validasi stok &amp; rating warung terbaru</p>
+                    <p class="text-xs text-slate-400 font-medium">Rating produk &amp; pelayanan warung pembeli terverifikasi</p>
                 </div>
                 <span class="w-8 h-8 rounded-full bg-[#fdecea] text-[#E74C3C] flex items-center justify-center">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
@@ -220,28 +235,31 @@
             </div>
 
             <div class="space-y-3 text-xs">
-                <% if (ulasanTerbaru != null) {
+                <% if (ulasanTerbaru != null && !ulasanTerbaru.isEmpty()) {
                        for (Ulasan rev : ulasanTerbaru) { %>
-                    <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 space-y-1">
-                        <div class="flex items-center justify-between font-bold">
+                    <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 space-y-1.5">
+                        <div class="flex flex-wrap items-center justify-between gap-1.5 font-bold">
                             <span class="text-[#2C3E50]"><%= rev.getStore() != null ? FormatUtil.esc(rev.getStore().getNama()) : "-" %></span>
-                            <span class="inline-flex items-center gap-1 text-amber-500">
-                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-3.5 h-3.5">
-                                    <path fill-rule="evenodd" d="M10.788 3.21c.448-1.077 1.976-1.077 2.424 0l2.082 5.006 5.404.434c1.164.093 1.636 1.545.749 2.305l-4.117 3.527 1.257 5.273c.271 1.136-.964 2.033-1.96 1.425L12 18.354 7.373 21.18c-.996.608-2.231-.29-1.96-1.425l1.257-5.273-4.117-3.527c-.887-.76-.415-2.212.749-2.305l5.404-.434 2.082-5.005Z" clip-rule="evenodd" />
-                                </svg>
-                                <span><%= rev.getRating() %>.0</span>
-                            </span>
+                            <div class="flex items-center gap-1.5 text-[11px]">
+                                <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">Produk &#9733; <%= rev.getRatingProduk() %>.0</span>
+                                <span class="px-2 py-0.5 rounded-full bg-slate-200 text-[#2C3E50] font-bold">Toko &#9733; <%= rev.getRatingToko() %>.0</span>
+                            </div>
                         </div>
-                        <p class="text-gray-600 line-clamp-2">"<%= FormatUtil.esc(rev.getKomentar()) %>"</p>
-                        <p class="text-[11px] text-gray-400">Oleh <%= rev.getUser() != null ? FormatUtil.esc(rev.getUser().getNama()) : "Mahasiswa" %></p>
+                        <% if (rev.getProduct() != null) { %>
+                            <p class="text-[11px] font-bold text-[#E74C3C]">Produk: <%= FormatUtil.esc(rev.getProduct().getNama()) %></p>
+                        <% } %>
+                        <p class="text-gray-600 line-clamp-2">"<%= FormatUtil.esc(rev.getKomentarProduk() != null && !rev.getKomentarProduk().isEmpty() ? rev.getKomentarProduk() : rev.getKomentar()) %>"</p>
+                        <p class="text-[11px] text-gray-400">Pembeli Terverifikasi &bull; <%= rev.getUser() != null ? FormatUtil.esc(rev.getUser().getNama()) : "Mahasiswa" %></p>
                     </div>
                 <%     }
-                   } %>
+                   } else { %>
+                    <p class="text-gray-500 text-center py-4">Belum ada ulasan pembeli terverifikasi.</p>
+                <% } %>
             </div>
         </div>
 
         <a href="<%= ctx %>/konsumen/ulasan" class="mt-4 w-full py-3 rounded-full bg-[#E74C3C] hover:bg-red-700 text-white font-bold text-xs text-center transition block">
-            Tulis Ulasan &amp; Voting Stok
+            Lihat &amp; Beri Ulasan Pesanan
         </a>
     </section>
 

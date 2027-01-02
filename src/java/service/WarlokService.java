@@ -15,7 +15,9 @@ import java.util.List;
 import java.util.Map;
 import model.CartItem;
 import model.Produk;
+import model.Reservasi;
 import model.Store;
+import model.Ulasan;
 import model.User;
 import model.UserFactory;
 import util.PasswordUtil;
@@ -158,6 +160,42 @@ public class WarlokService {
 
         cartDAO.upsertCartItem(userId, product.getStoreId(), productId, newQty);
         return newQty;
+    }
+
+    /**
+     * Validasi & simpan ulasan pembeli terverifikasi (hanya untuk transaksi reservasi
+     * milik konsumen yang sudah berstatus 'completed' dan belum pernah diulas).
+     * Memisahkan Rating Produk dan Rating Toko.
+     */
+    public Ulasan submitVerifiedReview(int userId, int reservationId, int ratingProduk, int ratingToko,
+                                       String statusAkurasi, String komentarProduk, String komentarToko)
+            throws WarlokException, SQLException {
+        Reservasi res = reservasiDAO.findById(reservationId);
+        if (res == null || res.getUserId() != userId) {
+            throw new AksesDitolakException("Transaksi reservasi tidak ditemukan atau bukan milik akun Anda.");
+        }
+        if (!"completed".equalsIgnoreCase(res.getStatus())) {
+            throw new ValidasiException("Ulasan hanya dapat diberikan setelah transaksi reservasi selesai diambil dan dibayar.");
+        }
+        if (res.isSudahDiulas() || ulasanDAO.existsByReservationId(reservationId)) {
+            throw new ValidasiException("Transaksi reservasi " + res.getKodeReservasi() + " sudah pernah Anda ulas.");
+        }
+
+        Ulasan ulasan = new Ulasan();
+        ulasan.setReservationId(res.getId());
+        ulasan.setUserId(userId);
+        // Paksa storeId & productId langsung dari transaksi asli agar tidak bisa rating barang lain sembarangan
+        ulasan.setStoreId(res.getStoreId());
+        ulasan.setProductId(res.getProductId());
+        ulasan.setRatingProduk(ratingProduk);
+        ulasan.setRatingToko(ratingToko);
+        ulasan.setStatusAkurasi(statusAkurasi != null ? statusAkurasi.trim() : "");
+        ulasan.setKomentarProduk(komentarProduk != null ? komentarProduk.trim() : "");
+        ulasan.setKomentar(komentarToko != null ? komentarToko.trim() : "");
+        ulasan.validasi();
+
+        ulasanDAO.insert(ulasan);
+        return ulasan;
     }
 
     public Map<String, Integer> getAdminEcosystemStats() {
