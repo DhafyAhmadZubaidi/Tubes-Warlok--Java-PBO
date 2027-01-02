@@ -60,12 +60,15 @@ public class Store extends BaseEntity implements JsonSerializable {
         return this.jarakMeter;
     }
 
-    // Method Overloading 2: Hitung jarak ke titik koordinat GPS konsumen tertentu
+    // Method Overloading 2: Hitung jarak ke titik koordinat GPS device konsumen
     public int hitungJarakMeter(double latKonsumen, double lngKonsumen) {
-        return KoordinatPeta.hitungHaversineMeter(
-                latKonsumen, lngKonsumen,
-                koordinatPeta.getLatitude(), koordinatPeta.getLongitude()
-        );
+        return koordinatPeta.hitungJarakDari(latKonsumen, lngKonsumen);
+    }
+
+    // Hitung dan perbarui jarak warung langsung dari lokasi GPS device user di backend
+    public int perbaruiJarakDariDevice(double latDevice, double lngDevice) {
+        this.jarakMeter = koordinatPeta.hitungJarakDari(latDevice, lngDevice);
+        return this.jarakMeter;
     }
 
     public boolean isOperatingNow() {

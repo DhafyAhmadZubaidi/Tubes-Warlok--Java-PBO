@@ -10,9 +10,11 @@ import javax.servlet.annotation.WebServlet;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import model.CartItem;
+import model.KoordinatPeta;
 import model.Produk;
 import model.Store;
 import model.User;
+import service.ShowcaseMapService;
 import util.GeocoderUtil;
 import util.JsonUtil;
 
@@ -61,8 +63,49 @@ public class ApiServlet extends BaseWarlokServlet {
         }
 
         if ("/stores".equals(sub)) {
+            ShowcaseMapService mapService = service.getShowcaseMapService();
             List<Store> stores = service.getStoreDAO().findAllApprovedWithRelations();
-            sendJson(response, 200, "{\"ok\":true,\"stores\":" + toJsonArray(stores, ctx) + "}");
+            ShowcaseMapService.DeviceLocation deviceLoc = mapService.resolveDeviceLocation(request, stores);
+            mapService.applyDeviceDistancesAndSort(stores, deviceLoc);
+            String json = "{\"ok\":true,"
+                    + "\"user_location\":" + deviceLoc.toJson(ctx) + ","
+                    + "\"stores\":" + toJsonArray(stores, ctx)
+                    + "}";
+            sendJson(response, 200, json);
+            return;
+        }
+
+        if ("/showcase/map".equals(sub)) {
+            ShowcaseMapService mapService = service.getShowcaseMapService();
+            List<Store> allStores = service.getStoreDAO().findAllApprovedWithRelations();
+            ShowcaseMapService.DeviceLocation deviceLoc = mapService.resolveDeviceLocation(request, allStores);
+            mapService.applyDeviceDistancesAndSort(allStores, deviceLoc);
+
+            int radius = parseIntOrDefault(request.getParameter("radius"), 0);
+            int storeId = parseIntOrDefault(request.getParameter("store_id"), 0);
+            boolean onlyOpen = "1".equals(request.getParameter("only_open"))
+                    || "true".equalsIgnoreCase(request.getParameter("only_open"));
+            boolean onlyStock = "1".equals(request.getParameter("only_stock"))
+                    || "true".equalsIgnoreCase(request.getParameter("only_stock"));
+            String storeQuery = request.getParameter("store_q");
+            String productQuery = request.getParameter("q");
+            String category = request.getParameter("cat");
+            String sortBy = request.getParameter("sort");
+
+            List<Store> visibleStores = mapService.filterStores(allStores, deviceLoc, radius, onlyOpen, storeQuery);
+            List<Produk> filteredProducts = mapService.filterAndSortProducts(
+                    allStores, visibleStores, deviceLoc, radius, storeId,
+                    productQuery, category, onlyStock, onlyOpen, sortBy
+            );
+
+            String json = "{\"ok\":true,"
+                    + "\"user_location\":" + deviceLoc.toJson(ctx) + ","
+                    + "\"map_config\":" + mapService.buildMapConfigJson(visibleStores, deviceLoc, radius) + ","
+                    + "\"all_stores\":" + toJsonArray(allStores, ctx) + ","
+                    + "\"stores\":" + toJsonArray(visibleStores, ctx) + ","
+                    + "\"products\":" + toJsonArray(filteredProducts, ctx)
+                    + "}";
+            sendJson(response, 200, json);
             return;
         }
 
@@ -104,13 +147,18 @@ public class ApiServlet extends BaseWarlokServlet {
             return;
         }
 
-        // Default /api atau /api/showcase: kembalikan daftar toko & katalog produk lengkap
+        // Default /api atau /api/showcase: kembalikan daftar toko, produk, & konfigurasi peta dengan jarak dari GPS device
+        ShowcaseMapService mapService = service.getShowcaseMapService();
         List<Store> stores = service.getStoreDAO().findAllApprovedWithRelations();
+        ShowcaseMapService.DeviceLocation deviceLoc = mapService.resolveDeviceLocation(request, stores);
+        mapService.applyDeviceDistancesAndSort(stores, deviceLoc);
         List<Produk> allProducts = new ArrayList<>();
         for (Store s : stores) {
             allProducts.addAll(s.getDaftarProduk());
         }
         String json = "{\"ok\":true,"
+                + "\"user_location\":" + deviceLoc.toJson(ctx) + ","
+                + "\"map_config\":" + mapService.buildMapConfigJson(stores, deviceLoc, 0) + ","
                 + "\"stores\":" + toJsonArray(stores, ctx) + ","
                 + "\"products\":" + toJsonArray(allProducts, ctx)
                 + "}";
@@ -122,6 +170,52 @@ public class ApiServlet extends BaseWarlokServlet {
             throws ServletException, IOException {
         request.setCharacterEncoding("UTF-8");
         String sub = getSubPath(request);
+
+        if ("/location".equals(sub) || "/showcase/location".equals(sub)) {
+            try {
+                Map<String, String> payload = JsonUtil.parseFlatJsonObject(request.getReader());
+                Double lat = ShowcaseMapService.parseDoubleOrNull(
+                        payload.getOrDefault("lat", request.getParameter("lat"))
+                );
+                Double lng = ShowcaseMapService.parseDoubleOrNull(
+                        payload.getOrDefault("lng", request.getParameter("lng"))
+                );
+                Integer accuracy = ShowcaseMapService.parsePositiveIntOrNull(
+                        payload.getOrDefault("accuracy", request.getParameter("accuracy"))
+                );
+                if (lat == null || lng == null || !KoordinatPeta.isValidCoordinate(lat, lng)) {
+                    sendJson(response, 422, "{\"ok\":false,\"message\":\"Koordinat GPS device tidak valid.\"}");
+                    return;
+                }
+
+                ShowcaseMapService mapService = service.getShowcaseMapService();
+                ShowcaseMapService.saveDeviceLocation(request.getSession(true), lat, lng, accuracy);
+
+                String ctx = request.getContextPath();
+                List<Store> stores = service.getStoreDAO().findAllApprovedWithRelations();
+                ShowcaseMapService.DeviceLocation deviceLoc = new ShowcaseMapService.DeviceLocation(
+                        lat, lng, accuracy, true, lat, lng
+                );
+                mapService.applyDeviceDistancesAndSort(stores, deviceLoc);
+
+                List<Produk> allProducts = new ArrayList<>();
+                for (Store s : stores) {
+                    allProducts.addAll(s.getDaftarProduk());
+                }
+
+                String json = "{\"ok\":true,"
+                        + "\"message\":\"Titik lokasi GPS device berhasil disinkronkan di backend.\","
+                        + "\"user_location\":" + deviceLoc.toJson(ctx) + ","
+                        + "\"map_config\":" + mapService.buildMapConfigJson(stores, deviceLoc, 0) + ","
+                        + "\"stores\":" + toJsonArray(stores, ctx) + ","
+                        + "\"products\":" + toJsonArray(allProducts, ctx)
+                        + "}";
+                sendJson(response, 200, json);
+            } catch (Exception e) {
+                sendJson(response, 500, "{\"ok\":false,\"message\":" + JsonUtil.quote("Gagal menyinkronkan GPS device: " + e.getMessage()) + "}");
+            }
+            return;
+        }
 
         if ("/cart/add".equals(sub)) {
             User user = getLoggedUser(request);
