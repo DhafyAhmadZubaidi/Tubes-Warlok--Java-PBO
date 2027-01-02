@@ -392,7 +392,15 @@ public class KonsumenServlet extends BaseWarlokServlet {
     private void handleStoreUlasan(HttpServletRequest request, HttpServletResponse response, User user)
             throws Exception {
         int reservationId = parseIntRequired(request.getParameter("reservation_id"), "Pesanan Selesai");
-        int ratingProduk = parseIntRequired(request.getParameter("rating_produk"), "Rating Produk");
+        // Rating Produk bersifat opsional (konsumen bebas mengisi atau mengosongkan)
+        String ratingProdukRaw = request.getParameter("rating_produk");
+        Integer ratingProduk = null;
+        if (ratingProdukRaw != null && !ratingProdukRaw.trim().isEmpty()) {
+            int parsedProduk = parseIntOrDefault(ratingProdukRaw, 0);
+            if (parsedProduk > 0) {
+                ratingProduk = parsedProduk;
+            }
+        }
         int ratingToko = parseIntRequired(request.getParameter("rating_toko"), "Rating Toko");
         String statusAkurasi = request.getParameter("status_akurasi");
         String komentarProduk = request.getParameter("komentar_produk");
@@ -407,7 +415,10 @@ public class KonsumenServlet extends BaseWarlokServlet {
                 komentarProduk,
                 komentarToko
         );
-        setFlashSuccess(request.getSession(), "Terima kasih! Rating produk dan rating toko untuk pesanan terverifikasi berhasil dikirim.");
+        String msg = (ratingProduk != null)
+                ? "Terima kasih! Rating toko dan rating produk untuk pesanan terverifikasi berhasil dikirim."
+                : "Terima kasih! Rating dan ulasan toko untuk pesanan terverifikasi berhasil dikirim.";
+        setFlashSuccess(request.getSession(), msg);
         response.sendRedirect(request.getContextPath() + "/konsumen/ulasan");
     }
 

@@ -165,9 +165,9 @@ public class WarlokService {
     /**
      * Validasi & simpan ulasan pembeli terverifikasi (hanya untuk transaksi reservasi
      * milik konsumen yang sudah berstatus 'completed' dan belum pernah diulas).
-     * Memisahkan Rating Produk dan Rating Toko.
+     * Memisahkan Rating Toko (wajib) dan Rating Produk (opsional / boleh dikosongkan).
      */
-    public Ulasan submitVerifiedReview(int userId, int reservationId, int ratingProduk, int ratingToko,
+    public Ulasan submitVerifiedReview(int userId, int reservationId, Integer ratingProduk, int ratingToko,
                                        String statusAkurasi, String komentarProduk, String komentarToko)
             throws WarlokException, SQLException {
         Reservasi res = reservasiDAO.findById(reservationId);
@@ -190,7 +190,8 @@ public class WarlokService {
         ulasan.setRatingProduk(ratingProduk);
         ulasan.setRatingToko(ratingToko);
         ulasan.setStatusAkurasi(statusAkurasi != null ? statusAkurasi.trim() : "");
-        ulasan.setKomentarProduk(komentarProduk != null ? komentarProduk.trim() : "");
+        String kp = (komentarProduk != null && !komentarProduk.trim().isEmpty()) ? komentarProduk.trim() : null;
+        ulasan.setKomentarProduk(kp);
         ulasan.setKomentar(komentarToko != null ? komentarToko.trim() : "");
         ulasan.validasi();
 

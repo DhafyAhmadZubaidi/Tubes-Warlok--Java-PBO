@@ -5,6 +5,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.sql.Types;
 import java.util.ArrayList;
 import java.util.List;
 import model.Produk;
@@ -40,7 +41,8 @@ public class UlasanDAO implements CrudRepository<Ulasan> {
         rev.setStoreId(rs.getInt("store_id"));
         rev.setProductId(rs.getInt("product_id"));
         rev.setRatingToko(rs.getInt("rating_toko"));
-        rev.setRatingProduk(rs.getInt("rating_produk"));
+        Object rpObj = rs.getObject("rating_produk");
+        rev.setRatingProduk(rpObj != null ? ((Number) rpObj).intValue() : null);
         rev.setStatusAkurasi(rs.getString("status_akurasi"));
         rev.setKomentarProduk(rs.getString("komentar_produk"));
         rev.setKomentar(rs.getString("komentar"));
@@ -144,9 +146,17 @@ public class UlasanDAO implements CrudRepository<Ulasan> {
             ps.setInt(3, u.getStoreId());
             ps.setInt(4, u.getProductId());
             ps.setInt(5, u.getRatingToko());
-            ps.setInt(6, u.getRatingProduk());
+            if (u.hasRatingProduk()) {
+                ps.setInt(6, u.getRatingProduk());
+            } else {
+                ps.setNull(6, Types.INTEGER);
+            }
             ps.setString(7, u.getStatusAkurasi());
-            ps.setString(8, u.getKomentarProduk());
+            if (u.hasKomentarProduk()) {
+                ps.setString(8, u.getKomentarProduk().trim());
+            } else {
+                ps.setNull(8, Types.VARCHAR);
+            }
             ps.setString(9, u.getKomentar());
             ps.executeUpdate();
             try (ResultSet keys = ps.getGeneratedKeys()) {

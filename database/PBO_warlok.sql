@@ -134,7 +134,7 @@ CREATE TABLE `reservations` (
   CONSTRAINT `fk_reservations_product` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 6. TABEL REVIEWS (Ulasan Pembeli Terverifikasi: Rating Toko & Rating Produk Terpisah)
+-- 6. TABEL REVIEWS (Ulasan Pembeli Terverifikasi: Rating Toko Wajib & Rating Produk Opsional Terpisah)
 CREATE TABLE `reviews` (
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `reservation_id` INT UNSIGNED NOT NULL,
@@ -142,9 +142,9 @@ CREATE TABLE `reviews` (
   `store_id` INT UNSIGNED NOT NULL,
   `product_id` INT UNSIGNED NOT NULL,
   `rating_toko` INT NOT NULL DEFAULT 5,
-  `rating_produk` INT NOT NULL DEFAULT 5,
+  `rating_produk` INT NULL DEFAULT NULL,
   `status_akurasi` VARCHAR(255) NOT NULL,
-  `komentar_produk` TEXT NOT NULL,
+  `komentar_produk` TEXT NULL DEFAULT NULL,
   `komentar` TEXT NOT NULL,
   `balasan_merchant` TEXT DEFAULT NULL,
   `dibalas_pada` TIMESTAMP NULL DEFAULT NULL,

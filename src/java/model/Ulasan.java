@@ -18,7 +18,8 @@ public class Ulasan extends BaseEntity implements JsonSerializable {
     private int storeId;
     private int productId;
     private int ratingToko;
-    private int ratingProduk;
+    // Rating Produk bersifat opsional (null jika konsumen tidak mengisi rating produk)
+    private Integer ratingProduk;
     private String statusAkurasi;
     private String komentarProduk;
     private String komentar;
@@ -34,8 +35,16 @@ public class Ulasan extends BaseEntity implements JsonSerializable {
     public Ulasan() {
         super();
         this.ratingToko = 5;
-        this.ratingProduk = 5;
+        this.ratingProduk = null;
         this.statusAkurasi = "Stok & Harga Akurat Sesuai Aplikasi";
+    }
+
+    public boolean hasRatingProduk() {
+        return ratingProduk != null && ratingProduk >= 1 && ratingProduk <= 5;
+    }
+
+    public boolean hasKomentarProduk() {
+        return komentarProduk != null && !komentarProduk.trim().isEmpty();
     }
 
     public boolean isAkuratSesuai() {
@@ -51,17 +60,14 @@ public class Ulasan extends BaseEntity implements JsonSerializable {
         if (reservationId <= 0 || productId <= 0 || storeId <= 0) {
             throw new ValidasiException("Ulasan hanya dapat dikirim untuk transaksi reservasi yang telah selesai.");
         }
-        if (ratingProduk < 1 || ratingProduk > 5) {
-            throw new ValidasiException("Rating produk harus bernilai 1 sampai 5.");
+        if (ratingProduk != null && (ratingProduk < 1 || ratingProduk > 5)) {
+            throw new ValidasiException("Rating produk (opsional) harus bernilai 1 sampai 5 jika diisi.");
         }
         if (ratingToko < 1 || ratingToko > 5) {
             throw new ValidasiException("Rating pelayanan toko harus bernilai 1 sampai 5.");
         }
         if (statusAkurasi == null || statusAkurasi.trim().isEmpty()) {
             throw new ValidasiException("Status akurasi stok wajib dipilih.");
-        }
-        if (komentarProduk == null || komentarProduk.trim().isEmpty()) {
-            throw new ValidasiException("Ulasan kualitas produk yang dibeli wajib diisi.");
         }
         if (komentar == null || komentar.trim().isEmpty()) {
             throw new ValidasiException("Ulasan pelayanan toko wajib diisi.");
@@ -70,7 +76,8 @@ public class Ulasan extends BaseEntity implements JsonSerializable {
 
     @Override
     public String getRingkasan() {
-        return "Rating Produk " + ratingProduk + ".0 | Rating Toko " + ratingToko + ".0 - " + statusAkurasi;
+        String prodPart = hasRatingProduk() ? ("Rating Produk " + ratingProduk + ".0 | ") : "";
+        return prodPart + "Rating Toko " + ratingToko + ".0 - " + statusAkurasi;
     }
 
     @Override
@@ -87,7 +94,7 @@ public class Ulasan extends BaseEntity implements JsonSerializable {
                 + "\"store_id\":" + storeId + ","
                 + "\"product_id\":" + productId + ","
                 + "\"rating_toko\":" + ratingToko + ","
-                + "\"rating_produk\":" + ratingProduk + ","
+                + "\"rating_produk\":" + (hasRatingProduk() ? ratingProduk : "null") + ","
                 + "\"status_akurasi\":" + JsonUtil.quote(statusAkurasi) + ","
                 + "\"komentar_produk\":" + JsonUtil.quote(komentarProduk) + ","
                 + "\"komentar\":" + JsonUtil.quote(komentar) + ","
@@ -144,12 +151,12 @@ public class Ulasan extends BaseEntity implements JsonSerializable {
         this.ratingToko = rating;
     }
 
-    public int getRatingProduk() {
+    public Integer getRatingProduk() {
         return ratingProduk;
     }
 
-    public void setRatingProduk(int ratingProduk) {
-        this.ratingProduk = ratingProduk;
+    public void setRatingProduk(Integer ratingProduk) {
+        this.ratingProduk = (ratingProduk != null && ratingProduk > 0) ? ratingProduk : null;
     }
 
     public String getStatusAkurasi() {

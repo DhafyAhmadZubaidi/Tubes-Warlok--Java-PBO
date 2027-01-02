@@ -5,7 +5,7 @@
 <%@ page import="model.Ulasan" %>
 <%@ page import="util.FormatUtil" %>
 <%
-    request.setAttribute("pageTitle", "WarLok — Ulasan & Rating Produk dan Toko");
+    request.setAttribute("pageTitle", "WarLok — Ulasan & Rating Toko dan Produk");
     String ctx = request.getContextPath();
     List<Reservasi> pesananBelumDiulas = (List<Reservasi>) request.getAttribute("pesananBelumDiulas");
     List<Ulasan> reviews = (List<Ulasan>) request.getAttribute("reviews");
@@ -27,12 +27,12 @@
                     Verified Purchase Only
                 </span>
                 <span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold uppercase tracking-wider">
-                    Rating Produk &amp; Rating Toko Terpisah
+                    Rating Toko &amp; Rating Produk (Opsional) Terpisah
                 </span>
             </div>
             <h2 class="text-2xl font-extrabold text-[#2C3E50]">Ulasan &amp; Rating Pembeli Terverifikasi</h2>
             <p class="text-sm text-gray-500">
-                Ulasan hanya dapat diberikan setelah transaksi reservasi selesai diambil. Rating kualitas <b>Produk</b> dan rating pelayanan <b>Toko</b> dinilai secara terpisah agar objektif dan mencegah rating sembarangan.
+                Ulasan hanya dapat diberikan setelah transaksi reservasi selesai diambil. <b>Rating Toko</b> dinilai tersendiri, sedangkan <b>Rating Produk</b> bersifat bebas (opsional) sesuai barang yang Anda beli.
             </p>
         </div>
         <div class="flex items-center gap-2 shrink-0">
@@ -57,7 +57,7 @@
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div>
                         <h3 class="text-base font-extrabold text-[#2C3E50]">Pesanan Selesai Menunggu Ulasan Anda</h3>
-                        <p class="text-xs text-gray-500">Pilih transaksi reservasi selesai di bawah untuk memberi Rating Produk &amp; Rating Toko.</p>
+                        <p class="text-xs text-gray-500">Pilih transaksi reservasi selesai di bawah untuk memberi ulasan toko (dan rating produk jika berkenan).</p>
                     </div>
                     <span class="px-3 py-1 rounded-full text-xs font-bold <%= hasPendingReviews ? "bg-amber-100 text-amber-800" : "bg-emerald-100 text-emerald-700" %>">
                         <%= hasPendingReviews ? (pesananBelumDiulas.size() + " Belum Diulas") : "Semua Sudah Diulas" %>
@@ -108,7 +108,7 @@
                     <div class="p-5 bg-[#F5F5F5] rounded-xl border border-dashed border-gray-300 text-xs text-gray-600 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div>
                             <p class="font-bold text-[#2C3E50]">Tidak ada pesanan selesai yang menunggu ulasan.</p>
-                            <p class="mt-0.5 text-gray-500">Selesaikan pengambilan barang pada halaman Reservasi Barang agar tombol <b>Beri Ulasan</b> aktif untuk barang yang Anda beli.</p>
+                            <p class="mt-0.5 text-gray-500">Selesaikan pengambilan barang pada halaman Reservasi Barang agar tombol <b>Beri Ulasan</b> aktif untuk transaksi Anda.</p>
                         </div>
                         <a href="<%= ctx %>/konsumen/reservasi" class="px-4 py-2 rounded-xl bg-[#2C3E50] hover:bg-slate-700 text-white font-bold shrink-0 text-center transition">
                             Ke Reservasi Barang
@@ -146,30 +146,8 @@
                             <span class="text-[11px] text-gray-400 font-medium"><%= rev.getWaktuRelatif() %></span>
                         </div>
 
-                        <!-- Dua Kotak Terpisah: Rating Produk & Rating Toko -->
+                        <!-- Dua Kotak Terpisah: Rating Toko & Rating Produk (Opsional) -->
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                            <!-- Kotak Rating Produk -->
-                            <div class="p-3.5 bg-white rounded-xl border border-amber-200/80 space-y-1.5">
-                                <div class="flex items-center justify-between gap-2">
-                                    <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-700">Rating Produk</span>
-                                    <div class="flex items-center gap-0.5 text-amber-500">
-                                        <% for (int i = 1; i <= 5; i++) { %>
-                                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="<%= i <= rev.getRatingProduk() ? "currentColor" : "none" %>" stroke="currentColor" stroke-width="1.8" class="w-3.5 h-3.5">
-                                                <path stroke-linecap="round" stroke-linejoin="round" d="M11.48 3.499a.562.562 0 0 1 1.04 0l2.125 5.111a.563.563 0 0 0 .475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 0 0-.182.557l1.285 5.385a.562.562 0 0 1-.84.61l-4.725-2.885a.562.562 0 0 0-.586 0L6.982 20.54a.562.562 0 0 1-.84-.61l1.285-5.386a.562.562 0 0 0-.182-.557l-4.204-3.602a.562.562 0 0 1 .321-.988l5.518-.442a.563.563 0 0 0 .475-.345L11.48 3.5Z" />
-                                            </svg>
-                                        <% } %>
-                                        <span class="ml-1 font-extrabold text-[#2C3E50]"><%= rev.getRatingProduk() %>.0</span>
-                                    </div>
-                                </div>
-                                <p class="font-extrabold text-[#2C3E50]">
-                                    <%= rev.getProduct() != null ? FormatUtil.esc(rev.getProduct().getNama()) : "Produk Terbeli" %>
-                                    <% if (rev.getReservasi() != null && rev.getReservasi().getJumlah() > 0) { %>
-                                        <span class="font-normal text-gray-400">(x<%= rev.getReservasi().getJumlah() %>)</span>
-                                    <% } %>
-                                </p>
-                                <p class="text-gray-600 leading-relaxed">"<%= FormatUtil.esc(rev.getKomentarProduk()) %>"</p>
-                            </div>
-
                             <!-- Kotak Rating Toko -->
                             <div class="p-3.5 bg-white rounded-xl border border-slate-200 space-y-1.5">
                                 <div class="flex items-center justify-between gap-2">
@@ -189,6 +167,38 @@
                                 </span>
                                 <p class="text-gray-600 leading-relaxed">"<%= FormatUtil.esc(rev.getKomentar()) %>"</p>
                             </div>
+
+                            <!-- Kotak Rating Produk (Opsional) -->
+                            <div class="p-3.5 bg-white rounded-xl border <%= rev.hasRatingProduk() ? "border-amber-200/80" : "border-slate-200" %> space-y-1.5">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-[10px] font-extrabold uppercase tracking-wider <%= rev.hasRatingProduk() ? "text-amber-700" : "text-slate-400" %>">Rating Produk</span>
+                                    <% if (rev.hasRatingProduk()) { %>
+                                        <div class="flex items-center gap-0.5 text-amber-500">
+                                            <% for (int i = 1; i <= 5; i++) { %>
+                                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="<%= i <= rev.getRatingProduk() ? "currentColor" : "none" %>" stroke="currentColor" stroke-width="1.8" class="w-3.5 h-3.5">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M11.48 3.499a.562.562 0 0 1 1.04 0l2.125 5.111a.563.563 0 0 0 .475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 0 0-.182.557l1.285 5.385a.562.562 0 0 1-.84.61l-4.725-2.885a.562.562 0 0 0-.586 0L6.982 20.54a.562.562 0 0 1-.84-.61l1.285-5.386a.562.562 0 0 0-.182-.557l-4.204-3.602a.562.562 0 0 1 .321-.988l5.518-.442a.563.563 0 0 0 .475-.345L11.48 3.5Z" />
+                                                </svg>
+                                            <% } %>
+                                            <span class="ml-1 font-extrabold text-[#2C3E50]"><%= rev.getRatingProduk() %>.0</span>
+                                        </div>
+                                    <% } else { %>
+                                        <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-500 font-semibold text-[10px]">Tidak Diisi (Opsional)</span>
+                                    <% } %>
+                                </div>
+                                <p class="font-extrabold text-[#2C3E50]">
+                                    <%= rev.getProduct() != null ? FormatUtil.esc(rev.getProduct().getNama()) : "Produk Terbeli" %>
+                                    <% if (rev.getReservasi() != null && rev.getReservasi().getJumlah() > 0) { %>
+                                        <span class="font-normal text-gray-400">(x<%= rev.getReservasi().getJumlah() %>)</span>
+                                    <% } %>
+                                </p>
+                                <% if (rev.hasKomentarProduk()) { %>
+                                    <p class="text-gray-600 leading-relaxed">"<%= FormatUtil.esc(rev.getKomentarProduk()) %>"</p>
+                                <% } else if (rev.hasRatingProduk()) { %>
+                                    <p class="text-gray-400 italic">Pembeli memberi rating produk tanpa komentar tambahan.</p>
+                                <% } else { %>
+                                    <p class="text-gray-400 italic">Pembeli hanya memberikan ulasan untuk toko.</p>
+                                <% } %>
+                            </div>
                         </div>
 
                         <% if (rev.getBalasanMerchant() != null && !rev.getBalasanMerchant().isEmpty()) { %>
@@ -205,12 +215,12 @@
             </div>
         </div>
 
-        <!-- ================= KOLOM KANAN (5 COL): FORM RATING PRODUK & RATING TOKO TERPISAH ================= -->
+        <!-- ================= KOLOM KANAN (5 COL): FORM RATING TOKO (WAJIB) & RATING PRODUK (OPSIONAL) ================= -->
         <div id="panelFormUlasan" class="lg:col-span-5">
             <div class="bg-white p-6 rounded-2xl border border-gray-200 lg:sticky lg:top-20 space-y-4">
                 <div>
-                    <h3 class="text-base font-extrabold text-[#2C3E50]">Form Rating Produk &amp; Rating Toko</h3>
-                    <p class="text-xs text-gray-500 mt-0.5">Nilai barang yang Anda beli dan pelayanan warungnya secara terpisah.</p>
+                    <h3 class="text-base font-extrabold text-[#2C3E50]">Form Rating Toko &amp; Rating Produk</h3>
+                    <p class="text-xs text-gray-500 mt-0.5">Isi rating pelayanan warung. Bagian <b>Rating Produk bersifat opsional</b> — bebas diisi atau dilewati.</p>
                 </div>
 
                 <% if (hasPendingReviews) { %>
@@ -247,37 +257,10 @@
                             </div>
                         </div>
 
-                        <!-- BAGIAN 1: RATING & ULASAN PRODUK (TERPISAH) -->
-                        <div class="p-4 rounded-2xl bg-amber-50/50 border border-amber-200 space-y-3">
-                            <div class="flex items-center justify-between">
-                                <span class="font-extrabold text-[#2C3E50] text-xs uppercase tracking-wider">1. Rating Kualitas Produk</span>
-                                <span id="labelRatingProduk" class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[11px]">5.0 - Sangat Baik</span>
-                            </div>
-
-                            <input type="hidden" name="rating_produk" id="inputRatingProduk" value="5">
-                            <div class="flex items-center gap-1.5" id="starsProduk" role="radiogroup" aria-label="Rating Produk">
-                                <% for (int s = 1; s <= 5; s++) { %>
-                                    <button type="button" data-star="<%= s %>" onclick="setStarRating('produk', <%= s %>)"
-                                            class="p-1 text-amber-500 hover:scale-110 transition cursor-pointer" title="<%= s %> Bintang untuk Produk">
-                                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" class="w-7 h-7">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M11.48 3.499a.562.562 0 0 1 1.04 0l2.125 5.111a.563.563 0 0 0 .475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 0 0-.182.557l1.285 5.385a.562.562 0 0 1-.84.61l-4.725-2.885a.562.562 0 0 0-.586 0L6.982 20.54a.562.562 0 0 1-.84-.61l1.285-5.386a.562.562 0 0 0-.182-.557l-4.204-3.602a.562.562 0 0 1 .321-.988l5.518-.442a.563.563 0 0 0 .475-.345L11.48 3.5Z" />
-                                        </svg>
-                                    </button>
-                                <% } %>
-                            </div>
-
-                            <div>
-                                <label class="block font-bold text-[#2C3E50] mb-1">Ulasan Produk yang Dibeli</label>
-                                <textarea name="komentar_produk" rows="3" required
-                                          placeholder="Bagaimana kondisi barang, tanggal kedaluwarsa, kemasan, atau kualitas produknya?"
-                                          class="w-full p-2.5 bg-white border border-amber-200 rounded-xl focus:border-[#E74C3C] focus:outline-none"></textarea>
-                            </div>
-                        </div>
-
-                        <!-- BAGIAN 2: RATING & ULASAN TOKO (TERPISAH) -->
+                        <!-- BAGIAN 1: RATING & ULASAN TOKO (WAJIB) -->
                         <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
-                            <div class="flex items-center justify-between">
-                                <span class="font-extrabold text-[#2C3E50] text-xs uppercase tracking-wider">2. Rating Pelayanan Toko</span>
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="font-extrabold text-[#2C3E50] text-xs uppercase tracking-wider">1. Rating Pelayanan Toko</span>
                                 <span id="labelRatingToko" class="px-2 py-0.5 rounded-full bg-[#2C3E50] text-white font-bold text-[11px]">5.0 - Sangat Memuaskan</span>
                             </div>
 
@@ -310,8 +293,44 @@
                             </div>
                         </div>
 
+                        <!-- BAGIAN 2: RATING & ULASAN PRODUK (OPSIONAL / BEBAS DIISI ATAU TIDAK) -->
+                        <div class="p-4 rounded-2xl bg-amber-50/40 border border-dashed border-amber-300 space-y-3">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="font-extrabold text-[#2C3E50] text-xs uppercase tracking-wider">2. Rating Produk</span>
+                                    <span class="px-2 py-0.5 rounded-full bg-slate-200 text-slate-600 font-bold text-[10px]">Opsional</span>
+                                </div>
+                                <span id="labelRatingProduk" class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-bold text-[11px]">Tidak Diisi (Opsional)</span>
+                            </div>
+
+                            <input type="hidden" name="rating_produk" id="inputRatingProduk" value="">
+                            <div class="flex items-center justify-between gap-2">
+                                <div class="flex items-center gap-1.5" id="starsProduk" role="radiogroup" aria-label="Rating Produk (Opsional)">
+                                    <% for (int s = 1; s <= 5; s++) { %>
+                                        <button type="button" data-star="<%= s %>" onclick="setStarRating('produk', <%= s %>)"
+                                                class="p-1 text-slate-300 hover:scale-110 transition cursor-pointer" title="Pilih <%= s %> Bintang untuk Produk (klik lagi untuk batal)">
+                                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="w-7 h-7">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M11.48 3.499a.562.562 0 0 1 1.04 0l2.125 5.111a.563.563 0 0 0 .475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 0 0-.182.557l1.285 5.385a.562.562 0 0 1-.84.61l-4.725-2.885a.562.562 0 0 0-.586 0L6.982 20.54a.562.562 0 0 1-.84-.61l1.285-5.386a.562.562 0 0 0-.182-.557l-4.204-3.602a.562.562 0 0 1 .321-.988l5.518-.442a.563.563 0 0 0 .475-.345L11.48 3.5Z" />
+                                            </svg>
+                                        </button>
+                                    <% } %>
+                                </div>
+                                <button type="button" id="btnResetRatingProduk" onclick="clearProductRating()"
+                                        class="hidden px-2.5 py-1 rounded-lg bg-white border border-gray-300 hover:bg-gray-100 text-gray-600 font-bold text-[11px] cursor-pointer transition">
+                                    Kosongkan
+                                </button>
+                            </div>
+
+                            <div>
+                                <label class="block font-bold text-[#2C3E50] mb-1">Ulasan Produk <span class="font-normal text-gray-400">(Opsional)</span></label>
+                                <textarea name="komentar_produk" rows="2"
+                                          placeholder="Bebas diisi atau dikosongkan — ceritakan kondisi barang, kemasan, atau kualitas produk jika ingin menilai..."
+                                          class="w-full p-2.5 bg-white border border-amber-200 rounded-xl focus:border-[#E74C3C] focus:outline-none"></textarea>
+                            </div>
+                        </div>
+
                         <button type="submit" class="w-full py-3 bg-[#E74C3C] hover:bg-red-700 text-white font-bold rounded-xl cursor-pointer transition shadow-sm">
-                            Kirim Rating Produk &amp; Rating Toko
+                            Kirim Ulasan Pembeli Terverifikasi
                         </button>
                     </form>
                 <% } else { %>
@@ -324,7 +343,7 @@
                         </div>
                         <h4 class="font-extrabold text-sm text-[#2C3E50]">Form Ulasan Terkunci</h4>
                         <p class="text-gray-500 leading-relaxed">
-                            Untuk menjaga objektivitas dan mencegah rating sembarangan, Anda hanya bisa memberi <b>Rating Produk</b> dan <b>Rating Toko</b> pada barang yang benar-benar telah Anda reservasi dan selesaikan pengambilannya.
+                            Untuk menjaga objektivitas dan mencegah rating sembarangan, Anda hanya bisa memberi ulasan toko dan rating produk pada barang yang benar-benar telah Anda reservasi dan selesaikan pengambilannya.
                         </p>
                         <div class="flex flex-col sm:flex-row gap-2 pt-1">
                             <a href="<%= ctx %>/konsumen/reservasi" class="flex-1 py-2.5 px-3 rounded-xl bg-[#2C3E50] hover:bg-slate-700 text-white font-bold transition">
@@ -359,6 +378,27 @@ const RATING_LABELS_TOKO = {
     5: "5.0 - Sangat Memuaskan"
 };
 
+function clearProductRating() {
+    const inputEl = document.getElementById("inputRatingProduk");
+    const labelEl = document.getElementById("labelRatingProduk");
+    const container = document.getElementById("starsProduk");
+    const resetBtn = document.getElementById("btnResetRatingProduk");
+    if (inputEl) inputEl.value = "";
+    if (labelEl) {
+        labelEl.textContent = "Tidak Diisi (Opsional)";
+        labelEl.className = "px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 font-bold text-[11px]";
+    }
+    if (resetBtn) resetBtn.classList.add("hidden");
+    if (container) {
+        container.querySelectorAll("button[data-star]").forEach((btn) => {
+            btn.classList.remove("text-amber-500");
+            btn.classList.add("text-slate-300");
+            const svg = btn.querySelector("svg");
+            if (svg) svg.setAttribute("fill", "none");
+        });
+    }
+}
+
 function setStarRating(target, val) {
     const isProduk = target === "produk";
     const inputEl = document.getElementById(isProduk ? "inputRatingProduk" : "inputRatingToko");
@@ -366,9 +406,22 @@ function setStarRating(target, val) {
     const container = document.getElementById(isProduk ? "starsProduk" : "starsToko");
     if (!inputEl || !container) return;
 
-    inputEl.value = val;
+    // Untuk rating produk (opsional): klik ulang bintang yang sama akan mengosongkannya kembali
+    if (isProduk && inputEl.value === String(val)) {
+        clearProductRating();
+        return;
+    }
+
+    inputEl.value = String(val);
     if (labelEl) {
         labelEl.textContent = isProduk ? RATING_LABELS_PRODUK[val] : RATING_LABELS_TOKO[val];
+        if (isProduk) {
+            labelEl.className = "px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold text-[11px]";
+        }
+    }
+    if (isProduk) {
+        const resetBtn = document.getElementById("btnResetRatingProduk");
+        if (resetBtn) resetBtn.classList.remove("hidden");
     }
 
     container.querySelectorAll("button[data-star]").forEach((btn) => {
@@ -416,8 +469,8 @@ function pilihPesananUlasan(resId) {
 
 document.addEventListener("DOMContentLoaded", function () {
     syncSelectedOrderPreview();
-    setStarRating("produk", 5);
     setStarRating("toko", 5);
+    clearProductRating();
 });
 </script>
 

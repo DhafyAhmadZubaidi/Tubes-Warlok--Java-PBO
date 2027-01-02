@@ -101,7 +101,28 @@ public class WarlokSmokeTest {
             System.out.println("[OK] Proteksi anti-rating sembarangan (bukan pembeli) aktif -> " + expected.getMessage());
         }
 
-        // 3d. Pastikan data ulasan memuat ratingProduk, ratingToko, dan relasi Produk & Reservasi terpisah
+        // 3d. Uji kirim ulasan terverifikasi TANPA mengisi rating produk (ratingProduk = null, komentarProduk = "")
+        Ulasan optionalRev = service.submitVerifiedReview(
+                konsumen.getId(), 2, null, 5,
+                "Stok & Harga Akurat Sesuai Aplikasi", "", "Pelayanan Kios Maju Jaya cepat dan ramah."
+        );
+        try {
+            Ulasan reloaded = service.getUlasanDAO().findById(optionalRev.getId());
+            if (reloaded == null || reloaded.hasRatingProduk() || reloaded.getRatingProduk() != null) {
+                throw new AssertionError("Rating produk opsional (null) seharusnya tersimpan NULL!");
+            }
+            Produk telurAfter = service.getProdukDAO().findById(4);
+            if (telurAfter.getJumlahUlasanProduk() != 0 || telurAfter.getRatingProduk() != 0.0) {
+                throw new AssertionError("Ulasan tanpa rating produk tidak boleh menghitung atau mengubah rata-rata rating produk!");
+            }
+            System.out.println("[OK] Ulasan tanpa rating produk (opsional) berhasil disimpan -> RatingProduk=NULL, RatingToko="
+                    + reloaded.getRatingToko() + ".0 (rata-rata produk tetap tidak terdistorsi).");
+        } finally {
+            // Hapus kembali ulasan uji sementara agar WLK-8822 tetap siap didemokan di browser
+            service.getUlasanDAO().delete(optionalRev.getId());
+        }
+
+        // 3e. Pastikan data ulasan memuat ratingProduk, ratingToko, dan relasi Produk & Reservasi terpisah
         List<Ulasan> reviews = service.getUlasanDAO().findFiltered(null, 0);
         if (reviews.isEmpty() || reviews.get(0).getProduct() == null || reviews.get(0).getReservasi() == null) {
             throw new AssertionError("Relasi Produk/Reservasi pada Ulasan tidak termuat!");
@@ -109,7 +130,7 @@ public class WarlokSmokeTest {
         Ulasan firstRev = reviews.get(0);
         System.out.println("[OK] Ulasan Terverifikasi #" + firstRev.getId()
                 + " (" + firstRev.getReservasi().getKodeReservasi() + ") -> Produk="
-                + firstRev.getProduct().getNama() + " (" + firstRev.getRatingProduk() + ".0)"
+                + firstRev.getProduct().getNama() + " (" + (firstRev.hasRatingProduk() ? (firstRev.getRatingProduk() + ".0") : "opsional") + ")"
                 + " | Toko=" + firstRev.getStore().getNama() + " (" + firstRev.getRatingToko() + ".0)");
 
         // 4. Uji Statistik Ekosistem Admin

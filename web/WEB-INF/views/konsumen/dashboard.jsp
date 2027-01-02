@@ -241,14 +241,16 @@
                         <div class="flex flex-wrap items-center justify-between gap-1.5 font-bold">
                             <span class="text-[#2C3E50]"><%= rev.getStore() != null ? FormatUtil.esc(rev.getStore().getNama()) : "-" %></span>
                             <div class="flex items-center gap-1.5 text-[11px]">
-                                <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">Produk &#9733; <%= rev.getRatingProduk() %>.0</span>
+                                <% if (rev.hasRatingProduk()) { %>
+                                    <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">Produk &#9733; <%= rev.getRatingProduk() %>.0</span>
+                                <% } %>
                                 <span class="px-2 py-0.5 rounded-full bg-slate-200 text-[#2C3E50] font-bold">Toko &#9733; <%= rev.getRatingToko() %>.0</span>
                             </div>
                         </div>
                         <% if (rev.getProduct() != null) { %>
                             <p class="text-[11px] font-bold text-[#E74C3C]">Produk: <%= FormatUtil.esc(rev.getProduct().getNama()) %></p>
                         <% } %>
-                        <p class="text-gray-600 line-clamp-2">"<%= FormatUtil.esc(rev.getKomentarProduk() != null && !rev.getKomentarProduk().isEmpty() ? rev.getKomentarProduk() : rev.getKomentar()) %>"</p>
+                        <p class="text-gray-600 line-clamp-2">"<%= FormatUtil.esc(rev.getKomentar()) %>"</p>
                         <p class="text-[11px] text-gray-400">Pembeli Terverifikasi &bull; <%= rev.getUser() != null ? FormatUtil.esc(rev.getUser().getNama()) : "Mahasiswa" %></p>
                     </div>
                 <%     }

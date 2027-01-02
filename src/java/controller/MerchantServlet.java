@@ -97,12 +97,18 @@ public class MerchantServlet extends BaseWarlokServlet {
         if (!semuaUlasan.isEmpty()) {
             int sumToko = 0;
             int sumProduk = 0;
+            int countProduk = 0;
             for (Ulasan u : semuaUlasan) {
                 sumToko += u.getRatingToko();
-                sumProduk += u.getRatingProduk();
+                if (u.hasRatingProduk()) {
+                    sumProduk += u.getRatingProduk();
+                    countProduk++;
+                }
             }
             avgRatingToko = Math.round(((double) sumToko / semuaUlasan.size()) * 10.0) / 10.0;
-            avgRatingProduk = Math.round(((double) sumProduk / semuaUlasan.size()) * 10.0) / 10.0;
+            if (countProduk > 0) {
+                avgRatingProduk = Math.round(((double) sumProduk / countProduk) * 10.0) / 10.0;
+            }
         }
 
         request.setAttribute("store", store);
@@ -155,15 +161,21 @@ public class MerchantServlet extends BaseWarlokServlet {
         if (!reviews.isEmpty()) {
             int sumToko = 0;
             int sumProduk = 0;
+            int countProduk = 0;
             for (Ulasan r : reviews) {
                 sumToko += r.getRatingToko();
-                sumProduk += r.getRatingProduk();
+                if (r.hasRatingProduk()) {
+                    sumProduk += r.getRatingProduk();
+                    countProduk++;
+                }
                 if (!r.isAkuratSesuai()) {
                     laporanTidakAkurat++;
                 }
             }
             avgRatingToko = Math.round(((double) sumToko / reviews.size()) * 10.0) / 10.0;
-            avgRatingProduk = Math.round(((double) sumProduk / reviews.size()) * 10.0) / 10.0;
+            if (countProduk > 0) {
+                avgRatingProduk = Math.round(((double) sumProduk / countProduk) * 10.0) / 10.0;
+            }
         }
 
         request.setAttribute("store", store);

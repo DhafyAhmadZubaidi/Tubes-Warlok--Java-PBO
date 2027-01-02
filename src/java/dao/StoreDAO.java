@@ -160,8 +160,8 @@ public class StoreDAO implements CrudRepository<Store> {
                 // Hidrasi Aggregation: Produk milik setiap Store beserta rata-rata Rating Produknya
                 String sqlProd = "SELECT p.*, COALESCE(rs.avg_rating_produk, 0) AS avg_rating_produk, COALESCE(rs.cnt_ulasan, 0) AS cnt_ulasan "
                         + "FROM products p "
-                        + "LEFT JOIN (SELECT product_id, AVG(rating_produk) AS avg_rating_produk, COUNT(*) AS cnt_ulasan "
-                        + "FROM reviews GROUP BY product_id) rs ON rs.product_id = p.id "
+                        + "LEFT JOIN (SELECT product_id, AVG(rating_produk) AS avg_rating_produk, COUNT(rating_produk) AS cnt_ulasan "
+                        + "FROM reviews WHERE rating_produk IS NOT NULL GROUP BY product_id) rs ON rs.product_id = p.id "
                         + "ORDER BY p.id DESC";
                 try (PreparedStatement ps = con.prepareStatement(sqlProd);
                      ResultSet rs = ps.executeQuery()) {
@@ -189,7 +189,8 @@ public class StoreDAO implements CrudRepository<Store> {
                             u.setStoreId(rs.getInt("store_id"));
                             u.setProductId(rs.getInt("product_id"));
                             u.setRatingToko(rs.getInt("rating_toko"));
-                            u.setRatingProduk(rs.getInt("rating_produk"));
+                            Object rpObj = rs.getObject("rating_produk");
+                            u.setRatingProduk(rpObj != null ? ((Number) rpObj).intValue() : null);
                             u.setStatusAkurasi(rs.getString("status_akurasi"));
                             u.setKomentarProduk(rs.getString("komentar_produk"));
                             u.setKomentar(rs.getString("komentar"));

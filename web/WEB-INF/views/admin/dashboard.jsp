@@ -182,7 +182,9 @@
                     <div class="flex flex-wrap items-center justify-between gap-1.5 font-bold">
                         <span class="text-[#2C3E50]"><%= ul.getStore() != null ? FormatUtil.esc(ul.getStore().getNama()) : "-" %></span>
                         <div class="flex items-center gap-1.5 text-[11px]">
-                            <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Produk &#9733; <%= ul.getRatingProduk() %>.0</span>
+                            <% if (ul.hasRatingProduk()) { %>
+                                <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Produk &#9733; <%= ul.getRatingProduk() %>.0</span>
+                            <% } %>
                             <span class="px-2 py-0.5 rounded-full bg-slate-200 text-[#2C3E50]">Toko &#9733; <%= ul.getRatingToko() %>.0</span>
                         </div>
                     </div>

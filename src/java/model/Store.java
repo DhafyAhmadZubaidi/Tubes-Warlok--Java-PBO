@@ -93,10 +93,17 @@ public class Store extends BaseEntity implements JsonSerializable {
             return 0.0;
         }
         int sum = 0;
+        int count = 0;
         for (Ulasan u : daftarUlasan) {
-            sum += u.getRatingProduk();
+            if (u.hasRatingProduk()) {
+                sum += u.getRatingProduk();
+                count++;
+            }
         }
-        double avg = (double) sum / daftarUlasan.size();
+        if (count == 0) {
+            return 0.0;
+        }
+        double avg = (double) sum / count;
         return Math.round(avg * 10.0) / 10.0;
     }
 

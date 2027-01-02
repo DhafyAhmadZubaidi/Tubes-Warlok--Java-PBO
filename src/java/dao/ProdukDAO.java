@@ -19,8 +19,8 @@ public class ProdukDAO implements CrudRepository<Produk> {
     private static final String SELECT_WITH_RATING
             = "SELECT p.*, COALESCE(rs.avg_rating_produk, 0) AS avg_rating_produk, COALESCE(rs.cnt_ulasan, 0) AS cnt_ulasan "
             + "FROM products p "
-            + "LEFT JOIN (SELECT product_id, AVG(rating_produk) AS avg_rating_produk, COUNT(*) AS cnt_ulasan "
-            + "FROM reviews GROUP BY product_id) rs ON rs.product_id = p.id ";
+            + "LEFT JOIN (SELECT product_id, AVG(rating_produk) AS avg_rating_produk, COUNT(rating_produk) AS cnt_ulasan "
+            + "FROM reviews WHERE rating_produk IS NOT NULL GROUP BY product_id) rs ON rs.product_id = p.id ";
 
     public static Produk mapProdukRow(ResultSet rs) throws SQLException {
         return mapProdukRow(rs, false);
@@ -55,8 +55,8 @@ public class ProdukDAO implements CrudRepository<Produk> {
                 + "s.nomor_legalitas, s.jarak_meter, s.sudut_peta, s.is_buka, s.jam_buka, s.jam_tutup, "
                 + "s.hari_operasional, s.target_bulanan, u.status_verifikasi "
                 + "FROM products p "
-                + "LEFT JOIN (SELECT product_id, AVG(rating_produk) AS avg_rating_produk, COUNT(*) AS cnt_ulasan "
-                + "FROM reviews GROUP BY product_id) rs ON rs.product_id = p.id "
+                + "LEFT JOIN (SELECT product_id, AVG(rating_produk) AS avg_rating_produk, COUNT(rating_produk) AS cnt_ulasan "
+                + "FROM reviews WHERE rating_produk IS NOT NULL GROUP BY product_id) rs ON rs.product_id = p.id "
                 + "JOIN stores s ON s.id = p.store_id JOIN users u ON u.id = s.user_id "
                 + "WHERE p.id = ? LIMIT 1";
         try (JDBC db = new JDBC();

@@ -176,11 +176,13 @@ package "model" {
         -storeId: int
         -productId: int
         -ratingToko: int
-        -ratingProduk: int
+        -ratingProduk: Integer
         -statusAkurasi: String
         -komentarProduk: String
         -komentar: String
         -balasanMerchant: String
+        +hasRatingProduk(): boolean
+        +hasKomentarProduk(): boolean
         +isAkuratSesuai(): boolean
         +validasi(): void
     }
