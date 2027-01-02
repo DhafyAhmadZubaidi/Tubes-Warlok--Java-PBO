@@ -28,6 +28,8 @@
     request.setAttribute("extraHeadHtml", leafletHead);
 
     String ctx = request.getContextPath();
+    String userLocationJson = (String) request.getAttribute("userLocationJson");
+    String mapConfigJson = (String) request.getAttribute("mapConfigJson");
     String storesJson = (String) request.getAttribute("storesJson");
     String showcaseJson = (String) request.getAttribute("showcaseJson");
     Set<String> categories = (Set<String>) request.getAttribute("categories");
@@ -114,6 +116,13 @@
             <label class="flex items-center gap-1.5 cursor-pointer select-none font-semibold">
                 <input type="checkbox" id="onlyOpen" class="accent-[#E74C3C] w-4 h-4"> Warung sedang buka
             </label>
+            <button type="button" id="resetAllFiltersBtn"
+                    class="hidden ml-auto px-3 py-1.5 rounded-lg bg-[#fdecea] hover:bg-[#E74C3C] text-[#E74C3C] hover:text-white font-bold inline-flex items-center gap-1.5 cursor-pointer transition">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor" class="w-3.5 h-3.5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                </svg>
+                <span id="resetAllFiltersText">Reset Filter</span>
+            </button>
         </div>
     </div>
 
@@ -125,7 +134,7 @@
                     <h2 class="text-xs sm:text-sm font-extrabold text-[#2C3E50] uppercase tracking-wider">Pilih Warung Lokal &amp; Jam Operasional</h2>
                     <span id="storeCountBadge" class="px-2 py-0.5 rounded-full bg-slate-100 text-[#2C3E50] text-[11px] font-bold"></span>
                 </div>
-                <p class="text-xs text-gray-500 mt-0.5">Geser kartu ke samping, cari nama warung, atau klik titik lokasi warung di Peta Leaflet.</p>
+                <p class="text-xs text-gray-500 mt-0.5">Jarak setiap warung dihitung di backend dari titik GPS asli device Anda.</p>
             </div>
 
             <div class="flex items-center gap-2">
@@ -181,7 +190,7 @@
             <div id="list" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
         </div>
 
-        <!-- Panel Peta Akurat Leaflet.js -->
+        <!-- Panel Peta Akurat Leaflet.js (Dikelola Backend ShowcaseMapService + WarlokShowcaseMap) -->
         <aside id="mapAside" class="hidden rounded-2xl border border-gray-200 bg-white p-4 shadow-sm lg:sticky lg:top-20 lg:block space-y-3">
             <div class="flex items-center justify-between gap-2">
                 <div>
@@ -238,8 +247,10 @@
 document.addEventListener("DOMContentLoaded", function () {
     const CTX = "<%= ctx %>";
     const apiClient = new window.WarlokApiClient(CTX);
-    const STORES = <%= storesJson != null ? storesJson : "[]" %>;
-    const DATA = <%= showcaseJson != null ? showcaseJson : "[]" %>;
+    const INITIAL_USER_LOC = <%= userLocationJson != null ? userLocationJson : "{\"detected\":false}" %>;
+    const MAP_CONFIG = <%= mapConfigJson != null ? mapConfigJson : "{}" %>;
+    let STORES = <%= storesJson != null ? storesJson : "[]" %>;
+    let DATA = <%= showcaseJson != null ? showcaseJson : "[]" %>;
     const CART_BY_PRODUCT = Object.assign({}, <%= cartByProductJson != null ? cartByProductJson : "{}" %>);
     const RESERVASI_URL = CTX + "/konsumen/reservasi";
     const ULASAN_URL = CTX + "/konsumen/ulasan";
@@ -252,7 +263,8 @@ document.addEventListener("DOMContentLoaded", function () {
     const SVG_BAG = '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor" class="w-3.5 h-3.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" /></svg>';
 
     const $ = (i) => document.getElementById(i);
-    let userPos = { lat: -6.9733, lng: 107.6305, accuracy: null, isRealGps: false };
+    const esc = window.WarlokShowcaseMap.esc;
+    const km = window.WarlokShowcaseMap.formatDistance;
 
     let S = {
         q: $("q") ? $("q").value : "",
@@ -268,57 +280,51 @@ document.addEventListener("DOMContentLoaded", function () {
     };
 
     const rp = (n) => "Rp " + Number(n).toLocaleString("id-ID");
-    const km = (m) => m < 1000 ? m + " m" : (m / 1000).toFixed(1).replace(".", ",") + " km";
     const stk = (n) => {
         if (n === 0) return ["Stok Habis", "bg-red-100 text-red-700"];
         if (n <= 5) return ["Sisa " + n, "bg-amber-100 text-amber-800"];
         return ["Stok " + n, "bg-emerald-50 text-emerald-700"];
     };
 
-    function haversineMeters(lat1, lng1, lat2, lng2) {
-        const R = 6371000;
-        const toRad = (deg) => deg * Math.PI / 180;
-        const dLat = toRad(lat2 - lat1);
-        const dLng = toRad(lng2 - lng1);
-        const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-                  Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
-                  Math.sin(dLng / 2) * Math.sin(dLng / 2);
-        return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
-    }
-
-    function esc(val) {
-        return String(val ?? '')
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;')
-            .replace(/'/g, '&#39;');
-    }
-
+    // Normalisasi harga satuan (mendukung pecahan seperti 1/2 kg, setengah kg, 1/4 kg, desimal 1,5 L, gr, ml)
     function parseUnitNormalization(name, unit, price) {
-        const text = (String(name || '') + ' ' + String(unit || '')).toLowerCase();
-        const m = text.match(/(\d+(?:[.,]\d+)?)\s*(kg|kilogram|g|gr|gram|l|liter|ml)\b/);
-        if (!m) return null;
-        const qty = parseFloat(m[1].replace(',', '.'));
-        if (!qty || qty <= 0) return null;
-        const u = m[2];
-        if (u === 'kg' || u === 'kilogram') return { perBase: price / qty, label: 'kg', group: 'mass' };
-        if (u === 'g' || u === 'gr' || u === 'gram') return { perBase: (price / qty) * 1000, label: 'kg', group: 'mass' };
-        if (u === 'l' || u === 'liter') return { perBase: price / qty, label: 'L', group: 'vol' };
-        if (u === 'ml') return { perBase: (price / qty) * 1000, label: 'L', group: 'vol' };
+        const text = (String(name || "") + " " + String(unit || "")).toLowerCase();
+        let qty = null;
+        let u = null;
+
+        const fracMatch = text.match(/(\d+)\s*\/\s*(\d+)\s*(kg|kilogram|g|gr|gram|l|liter|ml)\b/);
+        if (fracMatch) {
+            const num = parseFloat(fracMatch[1]);
+            const den = parseFloat(fracMatch[2]);
+            if (num > 0 && den > 0) {
+                qty = num / den;
+                u = fracMatch[3];
+            }
+        }
+
+        if (qty === null) {
+            const wordMatch = text.match(/\b(setengah|seperempat)\s*(kg|kilogram|l|liter)\b/);
+            if (wordMatch) {
+                qty = wordMatch[1] === "setengah" ? 0.5 : 0.25;
+                u = wordMatch[2];
+            }
+        }
+
+        if (qty === null) {
+            const decMatch = text.match(/(\d+(?:[.,]\d+)?)\s*(kg|kilogram|g|gr|gram|l|liter|ml)\b/);
+            if (decMatch) {
+                qty = parseFloat(decMatch[1].replace(",", "."));
+                u = decMatch[2];
+            }
+        }
+
+        if (!qty || qty <= 0 || !u) return null;
+        if (u === "kg" || u === "kilogram") return { perBase: price / qty, label: "kg", group: "mass" };
+        if (u === "g" || u === "gr" || u === "gram") return { perBase: (price / qty) * 1000, label: "kg", group: "mass" };
+        if (u === "l" || u === "liter") return { perBase: price / qty, label: "L", group: "vol" };
+        if (u === "ml") return { perBase: (price / qty) * 1000, label: "L", group: "vol" };
         return null;
     }
-
-    function recalculateDistances() {
-        STORES.forEach((st) => {
-            st.dist = haversineMeters(userPos.lat, userPos.lng, st.lat, st.lng);
-        });
-        DATA.forEach((d) => {
-            const st = STORES.find((s) => s.id === d.store_id);
-            if (st) d.dist = st.dist;
-        });
-    }
-    recalculateDistances();
 
     function toast(t) {
         const el = $("toast");
@@ -326,108 +332,36 @@ document.addEventListener("DOMContentLoaded", function () {
         el.textContent = t;
         el.hidden = false;
         clearTimeout(toast.t);
-        toast.t = setTimeout(() => { el.hidden = true; }, 2800);
+        toast.t = setTimeout(() => { el.hidden = true; }, 3200);
     }
 
-    const leafletMap = L.map('leafletShowcaseMap').setView([userPos.lat, userPos.lng], 15);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '&copy; OpenStreetMap'
-    }).addTo(leafletMap);
+    function updateGpsUi(status, message) {
+        const dot = $("gpsStatusDot");
+        const text = $("gpsStatusText");
+        if (text) text.textContent = message;
+        if (!dot) return;
+        dot.className = "w-2 h-2 rounded-full shrink-0 " + (
+            status === "ok" ? "bg-emerald-500" :
+            status === "loading" ? "bg-amber-400 animate-pulse" :
+            "bg-slate-400"
+        );
+    }
 
-    const userMarkerIcon = L.divIcon({
-        className: 'user-kos-marker',
-        html: '<div style="width:18px;height:18px;border-radius:9999px;background:#E74C3C;border:3px solid #fff;box-shadow:0 0 0 4px rgba(231,76,60,.28);"></div>',
-        iconSize: [18, 18],
-        iconAnchor: [9, 9]
+    const showcaseMap = new window.WarlokShowcaseMap({
+        mapElementId: "leafletShowcaseMap",
+        legendElementId: "mapLegend",
+        apiClient: apiClient,
+        mapConfig: MAP_CONFIG,
+        userLocation: INITIAL_USER_LOC,
+        onStatusChange: updateGpsUi,
+        onToast: toast,
+        onBackendSync: function (payload) {
+            if (Array.isArray(payload.stores)) STORES = payload.stores;
+            if (Array.isArray(payload.products)) DATA = payload.products;
+            render();
+        }
     });
-
-    let userMarker = L.marker([userPos.lat, userPos.lng], { icon: userMarkerIcon })
-        .addTo(leafletMap)
-        .bindPopup('<b>Lokasi Acuan Awal</b><br>Menunggu izin GPS device Anda');
-
-    let gpsAccuracyCircle = null;
-    let radiusCircle = null;
-    const storeMarkersLayer = L.layerGroup().addTo(leafletMap);
-    let storeMarkerById = {};
-
-    function updateLeafletMap(visibleStores) {
-        storeMarkersLayer.clearLayers();
-        storeMarkerById = {};
-
-        if (radiusCircle) {
-            leafletMap.removeLayer(radiusCircle);
-            radiusCircle = null;
-        }
-
-        if (S.radius > 0) {
-            radiusCircle = L.circle([userPos.lat, userPos.lng], {
-                radius: S.radius,
-                color: '#E74C3C',
-                weight: 1.8,
-                fillColor: '#E74C3C',
-                fillOpacity: 0.08,
-                dashArray: '5 5'
-            }).addTo(leafletMap);
-        }
-
-        let legendHtml = "";
-
-        visibleStores.forEach((st, idx) => {
-            const isSelected = S.storeId === st.id;
-            const pinColor = !st.open ? '#94a3b8' : (isSelected ? '#E74C3C' : '#2C3E50');
-            const size = isSelected ? 32 : 26;
-
-            const icon = L.divIcon({
-                className: 'warung-pin-icon',
-                html: '<div style="width:' + size + 'px;height:' + size + 'px;border-radius:9999px;background:' + pinColor + ';color:#fff;font-weight:800;font-size:11px;display:flex;align-items:center;justify-content:center;border:2.5px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,.28);">' + (idx + 1) + '</div>',
-                iconSize: [size, size],
-                iconAnchor: [size / 2, size / 2]
-            });
-
-            const popupHtml =
-                '<div style="min-width:210px;max-width:250px;font-family:\'Plus Jakarta Sans\',sans-serif;font-size:12px;line-height:1.45;">' +
-                    '<div style="font-weight:800;font-size:13px;margin-bottom:3px;">' + esc(st.name) + '</div>' +
-                    '<div style="font-size:11px;margin-bottom:5px;opacity:0.85;"><b>Alamat:</b> ' + esc(st.address || '-') + '</div>' +
-                    '<div style="font-weight:700;color:' + (st.open ? '#059669' : '#dc2626') + ';font-size:11px;">' +
-                        (st.open ? 'Sedang Buka' : 'Sedang Tutup') + ' &bull; ' + esc(st.jam_kerja) +
-                    '</div>' +
-                    '<div style="font-size:11px;margin-top:2px;">' + esc(st.hari_operasional) + ' &bull; Jarak <b>' + esc(km(st.dist)) + '</b> &bull; ' + Number(st.ready_products) + ' produk</div>' +
-                    '<div style="font-size:11px;margin-top:2px;color:#b45309;font-weight:700;">' +
-                        (st.review_count > 0
-                            ? ('Rating Toko &#9733; ' + Number(st.rate).toFixed(1) + (Number(st.product_rate) > 0 ? ' &bull; Produk &#9733; ' + Number(st.product_rate).toFixed(1) : ''))
-                            : 'Belum ada ulasan pembeli') +
-                    '</div>' +
-                    '<button type="button" onclick="pilihToko(' + Number(st.id) + ', true)" style="margin-top:8px;width:100%;padding:6px 10px;border-radius:8px;background:#E74C3C;color:#fff;font-weight:700;font-size:11px;border:0;cursor:pointer;">' +
-                        (isSelected ? 'Tampilkan Semua Warung' : 'Buka Etalase Warung Ini') +
-                    '</button>' +
-                '</div>';
-
-            const marker = L.marker([st.lat, st.lng], { icon: icon })
-                .bindPopup(popupHtml, {
-                    maxWidth: 245,
-                    autoPanPaddingTopLeft: L.point(50, 14),
-                    autoPanPaddingBottomRight: L.point(14, 14)
-                })
-                .addTo(storeMarkersLayer);
-
-            storeMarkerById[st.id] = marker;
-
-            legendHtml += '<button type="button" onclick="pilihToko(' + Number(st.id) + ', true)" class="w-full flex items-start justify-between gap-2 px-2.5 py-2 rounded-lg text-left cursor-pointer transition ' +
-                (isSelected ? 'bg-[#fdecea] text-[#E74C3C] font-bold' : 'hover:bg-slate-100 text-[#2C3E50]') + '">' +
-                '<span class="flex items-start gap-2 min-w-0 flex-1">' +
-                    '<span class="w-4 h-4 mt-0.5 rounded-full text-[10px] font-bold text-white flex items-center justify-center shrink-0" style="background:' + pinColor + '">' + (idx + 1) + '</span>' +
-                    '<span class="min-w-0 flex-1">' +
-                        '<span class="block truncate font-bold">' + esc(st.name) + '</span>' +
-                        '<span class="block truncate text-[10px] font-normal ' + (isSelected ? 'text-[#E74C3C]/80' : 'text-gray-400') + '" title="' + esc(st.address || '') + '">' + esc(st.address || '-') + '</span>' +
-                    '</span>' +
-                '</span>' +
-                '<span class="text-[10px] shrink-0 font-semibold mt-0.5">' + esc(km(st.dist)) + '</span>' +
-            '</button>';
-        });
-
-        $("mapLegend").innerHTML = legendHtml || '<p class="text-center text-gray-400 py-2">Tidak ada warung dalam filter radius ini.</p>';
-    }
+    showcaseMap.init();
 
     function updateGlobalCartIndicators(totalQty, totalPrice) {
         const sbBadge = $("sidebarCartBadge");
@@ -458,24 +392,70 @@ document.addEventListener("DOMContentLoaded", function () {
         }
     }
 
+    function countActiveFilters() {
+        let count = 0;
+        if (S.q.trim()) count++;
+        if (S.storeQuery.trim()) count++;
+        if (S.radius > 0) count++;
+        if (S.storeId > 0) count++;
+        if (S.cat) count++;
+        if (S.onlyStock) count++;
+        if (S.onlyOpen) count++;
+        if (S.sort !== "dist") count++;
+        return count;
+    }
+
+    function syncResetFilterButton() {
+        const btn = $("resetAllFiltersBtn");
+        const txt = $("resetAllFiltersText");
+        if (!btn) return;
+        const activeCount = countActiveFilters();
+        btn.classList.toggle("hidden", activeCount === 0);
+        btn.classList.toggle("inline-flex", activeCount > 0);
+        if (txt) txt.textContent = "Reset Filter (" + activeCount + ")";
+    }
+
+    function resetAllFilters() {
+        S.q = ""; if ($("q")) $("q").value = "";
+        S.storeQuery = ""; if ($("storeSearchInput")) $("storeSearchInput").value = "";
+        if ($("clearStoreSearchBtn")) {
+            $("clearStoreSearchBtn").classList.add("hidden");
+            $("clearStoreSearchBtn").classList.remove("flex");
+        }
+        S.cat = ""; if ($("cat")) $("cat").value = "";
+        S.sort = "dist"; if ($("sort")) $("sort").value = "dist";
+        S.onlyStock = false; if ($("onlyStock")) $("onlyStock").checked = false;
+        S.onlyOpen = false; if ($("onlyOpen")) $("onlyOpen").checked = false;
+        S.storeId = 0;
+        S.radius = 0;
+        buildChips();
+        render();
+    }
+
     function filteredStores() {
         const sq = S.storeQuery.trim().toLowerCase();
+        const hasGps = Boolean(showcaseMap.userLocation && showcaseMap.userLocation.detected);
         return STORES.filter((st) => {
-            const matchDist = !S.radius || st.dist <= S.radius;
+            const matchDist = !S.radius || !hasGps || (st.dist >= 0 && st.dist <= S.radius);
             const matchOpen = !S.onlyOpen || st.open;
             const matchSq = !sq || st.name.toLowerCase().includes(sq) || (st.address && st.address.toLowerCase().includes(sq));
             return matchDist && matchOpen && matchSq;
-        }).sort((a, b) => a.dist - b.dist);
+        }).sort((a, b) => {
+            const da = (a.dist >= 0) ? a.dist : Number.MAX_SAFE_INTEGER;
+            const db = (b.dist >= 0) ? b.dist : Number.MAX_SAFE_INTEGER;
+            return (da - db) || (a.id - b.id);
+        });
     }
 
     function filteredProducts() {
         const q = S.q.trim().toLowerCase();
         const visibleStoreIds = new Set(filteredStores().map((st) => st.id));
+        const hasGps = Boolean(showcaseMap.userLocation && showcaseMap.userLocation.detected);
 
         const r = DATA.filter((d) => {
             const matchStore = S.storeId ? d.store_id === S.storeId : visibleStoreIds.has(d.store_id);
             const matchQ = !q || d.name.toLowerCase().includes(q) || d.store.toLowerCase().includes(q) || d.cat.toLowerCase().includes(q);
-            const matchDist = !S.radius || d.dist <= S.radius;
+            const matchDist = !S.radius || !hasGps || (d.dist >= 0 && d.dist <= S.radius);
             const matchCat = !S.cat || d.cat === S.cat;
             const matchStock = !S.onlyStock || d.stock > 0;
             const matchOpen = !S.onlyOpen || d.open;
@@ -486,7 +466,9 @@ document.addEventListener("DOMContentLoaded", function () {
             if (S.sort === "price") return a.price - b.price;
             if (S.sort === "product_rate") return (b.product_rate - a.product_rate) || (b.product_review_count - a.product_review_count);
             if (S.sort === "store_rate") return b.store_rate - a.store_rate;
-            return a.dist - b.dist;
+            const da = (a.dist >= 0) ? a.dist : Number.MAX_SAFE_INTEGER;
+            const db = (b.dist >= 0) ? b.dist : Number.MAX_SAFE_INTEGER;
+            return (da - db) || (a.id - b.id);
         });
         return r;
     }
@@ -495,14 +477,13 @@ document.addEventListener("DOMContentLoaded", function () {
         S.storeId = (S.storeId === storeId && storeId !== 0) ? 0 : storeId;
         render();
 
-        if (S.storeId && storeMarkerById[S.storeId]) {
+        if (S.storeId) {
             const st = STORES.find((x) => x.id === S.storeId);
-            if (st) {
-                leafletMap.flyTo([st.lat, st.lng], 16, { duration: 0.5 });
-                storeMarkerById[S.storeId].openPopup();
+            if (st) showcaseMap.focusStore(st);
+        } else {
+            if (!showcaseMap.focusUser()) {
+                showcaseMap.fitStores(filteredStores());
             }
-        } else if (S.storeId === 0) {
-            leafletMap.flyTo([userPos.lat, userPos.lng], 15, { duration: 0.5 });
         }
 
         if (focusMapAndSlider) {
@@ -527,7 +508,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold ' + (S.storeId === 0 ? 'bg-[#E74C3C] text-white' : 'bg-white text-[#2C3E50] border border-gray-200') + '">' + visibleStores.length + ' Toko</span>' +
             '</div>' +
             '<p class="text-[11px] truncate ' + (S.storeId === 0 ? 'text-slate-300' : 'text-gray-500') + '">Seluruh barang dalam radius</p>' +
-            '<p class="text-[10px] mt-1.5 font-semibold ' + (S.storeId === 0 ? 'text-[#ff8a7e]' : 'text-gray-400') + '">Peta & Etalase Gabungan</p>' +
+            '<p class="text-[10px] mt-1.5 font-semibold ' + (S.storeId === 0 ? 'text-[#ff8a7e]' : 'text-gray-400') + '">Peta &amp; Etalase Gabungan</p>' +
         '</button>';
 
         visibleStores.forEach((st, index) => {
@@ -594,7 +575,7 @@ document.addEventListener("DOMContentLoaded", function () {
                     '</div>' +
                 '</div>' +
                 '<div class="flex flex-wrap gap-2 text-xs shrink-0">' +
-                    '<a href="' + ULASAN_URL + '?store_id=' + st.id + '" class="px-3.5 py-2 rounded-xl border border-gray-300 hover:bg-gray-50 font-bold text-[#2C3E50]">Ulasan Warung</a>' +
+                    '<a href="' + ULASAN_URL + '?store_id=' + Number(st.id) + '" class="px-3.5 py-2 rounded-xl border border-gray-300 hover:bg-gray-50 font-bold text-[#2C3E50]">Ulasan Warung</a>' +
                     '<button type="button" onclick="pilihToko(0)" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 font-bold text-[#2C3E50] cursor-pointer">Semua Warung</button>' +
                 '</div>' +
             '</div>';
@@ -606,40 +587,54 @@ document.addEventListener("DOMContentLoaded", function () {
         const savedQty = CART_BY_PRODUCT[d.id] || 0;
         const draftQty = S.qtyDraft[d.id] || 1;
         const disabledBuy = d.stock === 0 || !d.open;
+        const disabledLabel = !d.open ? "Warung Tutup" : (d.stock === 0 ? "Stok Habis" : "Simpan Reservasi");
+        const reviewHref = ULASAN_URL + "?store_id=" + Number(d.store_id);
 
-        return '<article data-id="' + d.id + '" class="showcase-card rounded-2xl border bg-white p-4 flex flex-col justify-between gap-3 ' +
+        return '<article data-id="' + Number(d.id) + '" class="showcase-card rounded-2xl border bg-white p-4 flex flex-col justify-between gap-3 ' +
             (onCmp ? 'border-[#E74C3C] ring-1 ring-[#E74C3C]' : 'border-gray-200') + '">' +
             '<div>' +
                 '<div class="flex gap-3.5">' +
                     '<div class="h-24 w-24 rounded-xl overflow-hidden border border-slate-200/80 bg-[#F5F5F5] flex-shrink-0 flex items-center justify-center relative">' +
-                        (d.img ? '<img src="' + d.img + '" alt="' + d.name + '" class="h-full w-full object-contain p-1.5">' : SVG_BOX) +
-                        (savedQty > 0 ? '<span class="absolute top-1 left-1 px-1.5 py-0.5 rounded-md bg-[#2C3E50] text-white text-[10px] font-extrabold">Di Keranjang: ' + savedQty + '</span>' : '') +
+                        (d.img ? '<img src="' + esc(d.img) + '" alt="' + esc(d.name) + '" class="h-full w-full object-contain p-1.5">' : SVG_BOX) +
+                        (savedQty > 0 ? '<span class="absolute top-1 left-1 px-1.5 py-0.5 rounded-md bg-[#2C3E50] text-white text-[10px] font-extrabold">Di Keranjang: ' + Number(savedQty) + '</span>' : '') +
                     '</div>' +
                     '<div class="min-w-0 flex-1 space-y-1">' +
                         '<div class="flex items-start justify-between gap-2">' +
-                            '<span class="text-[10px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded font-bold uppercase">' + d.cat + '</span>' +
-                            '<span class="rounded-md px-2 py-0.5 text-[11px] font-bold ' + s[1] + '">' + s[0] + '</span>' +
+                            '<span class="text-[10px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded font-bold uppercase">' + esc(d.cat) + '</span>' +
+                            '<span class="rounded-md px-2 py-0.5 text-[11px] font-bold ' + s[1] + '">' + esc(s[0]) + '</span>' +
                         '</div>' +
-                        '<h4 class="font-extrabold text-[#2C3E50] text-sm sm:text-base leading-snug">' + d.name + '</h4>' +
-                        '<button type="button" onclick="pilihToko(' + d.store_id + ', true)" class="text-xs font-bold text-[#E74C3C] hover:underline text-left cursor-pointer block truncate">' +
-                            d.store +
+                        '<h4 class="font-extrabold text-[#2C3E50] text-sm sm:text-base leading-snug">' + esc(d.name) + '</h4>' +
+                        '<button type="button" onclick="pilihToko(' + Number(d.store_id) + ', true)" class="text-xs font-bold text-[#E74C3C] hover:underline text-left cursor-pointer block truncate">' +
+                            esc(d.store) +
                         '</button>' +
                         '<div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-gray-500">' +
-                            '<span class="inline-flex items-center gap-0.5 font-semibold text-[#2C3E50]">' + SVG_PIN + '<span>' + km(d.dist) + '</span></span>' +
+                            '<span class="inline-flex items-center gap-0.5 font-semibold text-[#2C3E50]">' + SVG_PIN + '<span>' + esc(km(d.dist)) + '</span></span>' +
                             '<span class="inline-flex items-center gap-1 font-bold ' + (d.open ? 'text-emerald-600' : 'text-red-500') + '">' +
                                 '<span class="w-1.5 h-1.5 rounded-full ' + (d.open ? 'bg-emerald-500' : 'bg-red-500') + '"></span>' +
                                 '<span>' + (d.open ? 'Buka' : 'Tutup') + '</span>' +
                             '</span>' +
                         '</div>' +
                         '<div class="flex flex-wrap items-center gap-1.5 text-[10px]">' +
-                            (d.product_review_count > 0
-                                ? '<span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800 font-bold" title="Rating khusus produk ini">' + SVG_STAR + '<span>Produk ' + Number(d.product_rate).toFixed(1) + ' (' + d.product_review_count + ')</span></span>'
-                                : '<span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 font-semibold" title="Belum ada ulasan pembeli untuk produk ini">Produk: Baru</span>') +
-                            (d.store_rate > 0
-                                ? '<span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-slate-100 text-[#2C3E50] font-bold" title="Rating pelayanan toko">' + SVG_STAR + '<span>Toko ' + Number(d.store_rate).toFixed(1) + '</span></span>'
-                                : '<span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 font-semibold">Toko: Baru</span>') +
+                            '<a href="' + reviewHref + '" class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded transition ' +
+                                (d.product_review_count > 0
+                                    ? 'bg-amber-50 border border-amber-200 text-amber-800 hover:bg-amber-100 font-bold'
+                                    : 'bg-slate-100 text-slate-500 hover:bg-slate-200 font-semibold') +
+                                '" title="Lihat ulasan produk &amp; warung ini">' +
+                                (d.product_review_count > 0
+                                    ? (SVG_STAR + '<span>Produk ' + Number(d.product_rate).toFixed(1) + ' (' + Number(d.product_review_count) + ')</span>')
+                                    : '<span>Produk: Baru</span>') +
+                            '</a>' +
+                            '<a href="' + reviewHref + '" class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded transition ' +
+                                (d.store_rate > 0
+                                    ? 'bg-slate-100 text-[#2C3E50] hover:bg-slate-200 font-bold'
+                                    : 'bg-slate-100 text-slate-500 hover:bg-slate-200 font-semibold') +
+                                '" title="Lihat ulasan pelayanan warung ini">' +
+                                (d.store_rate > 0
+                                    ? (SVG_STAR + '<span>Toko ' + Number(d.store_rate).toFixed(1) + '</span>')
+                                    : '<span>Toko: Baru</span>') +
+                            '</a>' +
                         '</div>' +
-                        '<p class="text-[11px] text-gray-500 flex items-center gap-1">' + SVG_CLOCK + '<span>Jam Kerja: ' + d.jam_kerja + '</span></p>' +
+                        '<p class="text-[11px] text-gray-500 flex items-center gap-1">' + SVG_CLOCK + '<span>Jam Kerja: ' + esc(d.jam_kerja) + '</span></p>' +
                     '</div>' +
                 '</div>' +
             '</div>' +
@@ -647,10 +642,10 @@ document.addEventListener("DOMContentLoaded", function () {
             '<div class="pt-3 border-t border-slate-100 space-y-2.5">' +
                 '<div class="flex items-baseline justify-between">' +
                     '<div>' +
-                        '<span class="text-lg font-extrabold text-[#2C3E50]">' + rp(d.price) + '</span>' +
-                        '<span class="text-[11px] text-gray-400 ml-1">/ ' + d.unit + '</span>' +
+                        '<span class="text-lg font-extrabold text-[#2C3E50]">' + esc(rp(d.price)) + '</span>' +
+                        '<span class="text-[11px] text-gray-400 ml-1">/ ' + esc(d.unit) + '</span>' +
                     '</div>' +
-                    '<button type="button" data-a="cmp" data-id="' + d.id + '" class="text-[11px] font-bold px-2.5 py-1 rounded-lg border cursor-pointer ' +
+                    '<button type="button" data-a="cmp" data-id="' + Number(d.id) + '" class="text-[11px] font-bold px-2.5 py-1 rounded-lg border cursor-pointer ' +
                         (onCmp ? 'border-[#E74C3C] text-[#E74C3C] bg-[#fdecea]' : 'border-gray-200 text-gray-600 hover:bg-gray-50') + '">' +
                         (onCmp ? 'Dibandingkan' : 'Bandingkan') +
                     '</button>' +
@@ -658,15 +653,15 @@ document.addEventListener("DOMContentLoaded", function () {
 
                 '<div class="flex items-center gap-2">' +
                     '<div class="inline-flex items-center border border-gray-300 rounded-xl bg-[#F5F5F5] overflow-hidden">' +
-                        '<button type="button" data-a="dec" data-id="' + d.id + '" class="px-2.5 py-1.5 text-xs font-extrabold text-[#2C3E50] hover:bg-gray-200 cursor-pointer"' + (disabledBuy ? ' disabled' : '') + '>-</button>' +
-                        '<span id="qty-' + d.id + '" class="px-2.5 text-xs font-extrabold text-[#2C3E50]">' + draftQty + '</span>' +
-                        '<button type="button" data-a="inc" data-id="' + d.id + '" class="px-2.5 py-1.5 text-xs font-extrabold text-[#2C3E50] hover:bg-gray-200 cursor-pointer"' + (disabledBuy ? ' disabled' : '') + '>+</button>' +
+                        '<button type="button" data-a="dec" data-id="' + Number(d.id) + '" class="px-2.5 py-1.5 text-xs font-extrabold text-[#2C3E50] hover:bg-gray-200 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"' + (disabledBuy ? ' disabled' : '') + '>-</button>' +
+                        '<span id="qty-' + Number(d.id) + '" class="px-2.5 text-xs font-extrabold text-[#2C3E50]">' + Number(draftQty) + '</span>' +
+                        '<button type="button" data-a="inc" data-id="' + Number(d.id) + '" class="px-2.5 py-1.5 text-xs font-extrabold text-[#2C3E50] hover:bg-gray-200 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"' + (disabledBuy ? ' disabled' : '') + '>+</button>' +
                     '</div>' +
-                    '<button type="button" data-a="cart" data-id="' + d.id + '" class="flex-1 py-2 px-3 rounded-xl bg-[#2C3E50] hover:bg-slate-700 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition"' + (disabledBuy ? ' disabled' : '') + '>' +
-                        SVG_BAG +
-                        '<span>Simpan Reservasi</span>' +
+                    '<button type="button" data-a="cart" data-id="' + Number(d.id) + '" class="flex-1 py-2 px-3 rounded-xl bg-[#2C3E50] hover:bg-slate-700 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition"' + (disabledBuy ? ' disabled title="' + esc(disabledLabel) + '"' : '') + '>' +
+                        (disabledBuy ? '' : SVG_BAG) +
+                        '<span>' + esc(disabledLabel) + '</span>' +
                     '</button>' +
-                    '<button type="button" data-a="buy" data-id="' + d.id + '" class="py-2 px-3 rounded-xl bg-[#E74C3C] hover:bg-red-700 text-white text-xs font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition"' + (disabledBuy ? ' disabled' : '') + '>' +
+                    '<button type="button" data-a="buy" data-id="' + Number(d.id) + '" class="py-2 px-3 rounded-xl bg-[#E74C3C] hover:bg-red-700 text-white text-xs font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed transition"' + (disabledBuy ? ' disabled title="' + esc(disabledLabel) + '"' : '') + '>' +
                         'Beli' +
                     '</button>' +
                 '</div>' +
@@ -691,7 +686,6 @@ document.addEventListener("DOMContentLoaded", function () {
         }
 
         try {
-            // Memanggil Backend REST JSON API Java (/api/cart/add) melalui kelas ES6 OOP WarlokApiClient
             const resp = await apiClient.addToCart(productId, qty);
             const payload = resp.data || {};
             if (!resp.ok) {
@@ -724,6 +718,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     function render() {
+        syncResetFilterButton();
         const visStores = filteredStores();
         renderStoreCards();
         renderSelectedStoreBanner();
@@ -737,17 +732,17 @@ document.addEventListener("DOMContentLoaded", function () {
             : "Tidak ada produk ditemukan pada " + labelToko;
 
         const emptyDesc = (activeStore && activeStore.total_products === 0)
-            ? 'Warung ini sudah terdaftar di peta, namun pemilik warung belum menambahkan produk ke etalase.'
-            : 'Coba pilih Semua Warung, perbesar radius jarak, atau hapus kata kunci pencarian.';
+            ? "Warung ini sudah terdaftar di peta, namun pemilik warung belum menambahkan produk ke etalase."
+            : "Coba pilih Semua Warung, perbesar radius jarak, atau hapus kata kunci pencarian.";
 
         $("list").innerHTML = r.length ? r.map(productCard).join("") :
             '<div class="md:col-span-2 rounded-2xl border-2 border-dashed border-gray-300 bg-white p-8 text-center space-y-2">' +
                 '<h4 class="text-base font-bold text-[#2C3E50]">' + (activeStore && activeStore.total_products === 0 ? 'Belum ada produk di warung ini' : 'Tidak ada barang pada filter ini') + '</h4>' +
-                '<p class="text-xs text-gray-500">' + emptyDesc + '</p>' +
-                '<button type="button" id="widen" class="mt-2 px-4 py-2 rounded-xl bg-[#E74C3C] text-white text-xs font-bold cursor-pointer">Reset Filter & Tampilkan Semua</button>' +
+                '<p class="text-xs text-gray-500">' + esc(emptyDesc) + '</p>' +
+                '<button type="button" id="widen" class="mt-2 px-4 py-2 rounded-xl bg-[#E74C3C] text-white text-xs font-bold cursor-pointer">Reset Filter &amp; Tampilkan Semua</button>' +
             '</div>';
 
-        updateLeafletMap(visStores);
+        showcaseMap.renderStores(visStores, S.storeId, S.radius);
 
         const n = S.cmp.length;
         $("cmpbar").classList.toggle("translate-y-full", n === 0);
@@ -761,7 +756,8 @@ document.addEventListener("DOMContentLoaded", function () {
         const canCompareNormalized = norms.every(Boolean) && new Set(norms.map((n) => n.group)).size === 1;
         const comparePrices = canCompareNormalized ? norms.map((n) => Math.round(n.perBase)) : items.map((d) => d.price);
         const minP = Math.min.apply(null, comparePrices);
-        const minD = Math.min.apply(null, items.map((d) => d.dist));
+        const validDists = items.map((d) => d.dist).filter((v) => v >= 0);
+        const minD = validDists.length ? Math.min.apply(null, validDists) : -1;
         const maxProdR = Math.max.apply(null, items.map((d) => d.product_rate || 0));
         const maxStoreR = Math.max.apply(null, items.map((d) => d.store_rate || 0));
         const TD = "border-b border-[#2C3E50]/10 px-3 py-2.5 text-xs ";
@@ -778,46 +774,72 @@ document.addEventListener("DOMContentLoaded", function () {
                 const normText = norm ? '<div class="text-[10px] text-gray-500 font-normal">(' + esc(rp(Math.round(norm.perBase))) + ' / ' + esc(norm.label) + ')</div>' : '';
                 return '<td class="' + TD + (isBest ? BEST : '') + '">' + esc(rp(d.price)) + (isBest ? (canCompareNormalized ? ' (Hemat / ' + esc(norm.label) + ')' : ' (Termurah)') : '') + normText + '</td>';
             }) +
-            row("Jarak", (d) => '<td class="' + TD + (d.dist === minD ? BEST : '') + '">' + esc(km(d.dist)) + (d.dist === minD ? ' (Terdekat)' : '') + '</td>') +
+            row("Jarak", (d) => {
+                const isClosest = minD >= 0 && d.dist === minD;
+                return '<td class="' + TD + (isClosest ? BEST : '') + '">' + esc(km(d.dist)) + (isClosest ? ' (Terdekat)' : '') + '</td>';
+            }) +
             row("Jam Kerja", (d) => '<td class="' + TD + '">' + esc(d.jam_kerja) + '</td>') +
             row("Stok", (d) => { const s = stk(d.stock); return '<td class="' + TD + '"><span class="rounded-md px-2 py-0.5 text-xs font-bold ' + s[1] + '">' + esc(s[0]) + '</span></td>'; }) +
             row("Rating Produk", (d) => '<td class="' + TD + (maxProdR > 0 && d.product_rate === maxProdR ? BEST : '') + '">' +
                 (d.product_review_count > 0
-                    ? '<span class="inline-flex items-center gap-1">' + SVG_STAR + '<span>' + Number(d.product_rate).toFixed(1) + ' (' + d.product_review_count + ')</span></span>'
+                    ? '<span class="inline-flex items-center gap-1">' + SVG_STAR + '<span>' + Number(d.product_rate).toFixed(1) + ' (' + Number(d.product_review_count) + ')</span></span>'
                     : '<span class="text-gray-400">Belum diulas</span>') + '</td>') +
             row("Rating Toko", (d) => '<td class="' + TD + (maxStoreR > 0 && d.store_rate === maxStoreR ? BEST : '') + '">' +
                 (d.store_rate > 0
                     ? '<span class="inline-flex items-center gap-1">' + SVG_STAR + '<span>' + Number(d.store_rate).toFixed(1) + '</span></span>'
                     : '<span class="text-gray-400">Baru</span>') + '</td>') +
-            row("Aksi", (d) => '<td class="' + TD + '"><button type="button" data-a="modal-cart" data-id="' + Number(d.id) + '" class="px-3 py-1.5 rounded-lg bg-[#E74C3C] text-white font-bold cursor-pointer"' + (d.stock === 0 || !d.open ? ' disabled' : '') + '>Simpan Reservasi</button></td>') +
+            row("Aksi", (d) => {
+                const dis = d.stock === 0 || !d.open;
+                const lbl = !d.open ? "Warung Tutup" : (d.stock === 0 ? "Stok Habis" : "Simpan Reservasi");
+                return '<td class="' + TD + '"><button type="button" data-a="modal-cart" data-id="' + Number(d.id) + '" class="px-3 py-1.5 rounded-lg bg-[#E74C3C] text-white font-bold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"' + (dis ? ' disabled' : '') + '>' + esc(lbl) + '</button></td>';
+            }) +
             '</table>';
         $("dlg").showModal();
     }
 
     const CHIP = "rounded-full border border-gray-300 bg-[#F5F5F5] px-3 py-1 text-xs font-bold text-[#2C3E50] hover:border-[#E74C3C] hover:text-[#E74C3C] transition-colors cursor-pointer";
-    const RADIUS_OPTIONS = [
-        { val: 0, label: "Semua" },
-        { val: 500, label: "500 m" },
-        { val: 1000, label: "1 km" },
-        { val: 2000, label: "2 km" },
-        { val: 5000, label: "5 km" },
-        { val: 10000, label: "10 km" }
-    ];
+    const RADIUS_OPTIONS = Array.isArray(MAP_CONFIG.radius_options) && MAP_CONFIG.radius_options.length
+        ? MAP_CONFIG.radius_options
+        : [
+            { val: 0, label: "Semua" },
+            { val: 500, label: "500 m" },
+            { val: 1000, label: "1 km" },
+            { val: 2000, label: "2 km" },
+            { val: 5000, label: "5 km" },
+            { val: 10000, label: "10 km" }
+        ];
 
     function buildChips() {
         $("radius").innerHTML = RADIUS_OPTIONS.map((opt) => {
             const active = opt.val === S.radius;
-            return '<button type="button" data-r="' + opt.val + '" class="' + CHIP + (active ? ' chip-active' : '') + '">' + opt.label + '</button>';
+            return '<button type="button" data-r="' + Number(opt.val) + '" class="' + CHIP + (active ? ' chip-active' : '') + '">' + esc(opt.label) + '</button>';
         }).join("");
     }
 
     function setRadius(v) {
+        if (v > 0 && !(showcaseMap.userLocation && showcaseMap.userLocation.detected)) {
+            toast("Aktifkan izin lokasi GPS device Anda terlebih dahulu untuk memakai filter radius.");
+            triggerGpsSync(true, true);
+            return;
+        }
         S.radius = (S.radius === v && v !== 0) ? 0 : v;
         buildChips();
         render();
-        if (radiusCircle) {
-            leafletMap.fitBounds(radiusCircle.getBounds(), { padding: [15, 15] });
-        }
+        showcaseMap.fitRadius();
+    }
+
+    function triggerGpsSync(showToastMsg, flyToUser) {
+        const labelEl = $("locBtnLabel");
+        showcaseMap.detectDeviceGps({
+            showToast: showToastMsg,
+            flyToUser: flyToUser,
+            onStart: function () {
+                if (labelEl) labelEl.textContent = "Mendeteksi GPS...";
+            },
+            onFinish: function () {
+                if (labelEl) labelEl.textContent = "Lokasi GPS Device Saya";
+            }
+        });
     }
 
     buildChips();
@@ -854,122 +876,18 @@ document.addEventListener("DOMContentLoaded", function () {
     $("sort").onchange = (e) => { S.sort = e.target.value; render(); };
     $("onlyStock").onchange = (e) => { S.onlyStock = e.target.checked; render(); };
     $("onlyOpen").onchange = (e) => { S.onlyOpen = e.target.checked; render(); };
-
-    function updateGpsUi(status, message) {
-        const dot = $("gpsStatusDot");
-        const text = $("gpsStatusText");
-        if (text) text.textContent = message;
-        if (!dot) return;
-        dot.className = "w-2 h-2 rounded-full shrink-0 " + (
-            status === "ok" ? "bg-emerald-500" :
-            status === "loading" ? "bg-amber-400 animate-pulse" :
-            "bg-slate-400"
-        );
-    }
-
-    function applyRealDevicePosition(pos, showToastMsg, flyToUser) {
-        const lat = pos.coords.latitude;
-        const lng = pos.coords.longitude;
-        const acc = Math.round(pos.coords.accuracy || 0);
-
-        userPos = { lat: lat, lng: lng, accuracy: acc, isRealGps: true };
-        userMarker.setLatLng([lat, lng]);
-        userMarker.bindPopup(
-            '<div style="font-family:\'Plus Jakarta Sans\',sans-serif;font-size:12px;line-height:1.45;">' +
-                '<b>Lokasi Asli Device Anda (GPS)</b><br>' +
-                'Lat: <code>' + lat.toFixed(6) + '</code><br>' +
-                'Lng: <code>' + lng.toFixed(6) + '</code>' +
-                (acc > 0 ? '<br>Akurasi: &plusmn;' + acc + ' m' : '') +
-            '</div>'
-        );
-
-        if (gpsAccuracyCircle) {
-            leafletMap.removeLayer(gpsAccuracyCircle);
-            gpsAccuracyCircle = null;
-        }
-        if (acc > 0) {
-            gpsAccuracyCircle = L.circle([lat, lng], {
-                radius: Math.min(acc, 500),
-                color: '#2563EB',
-                weight: 1.2,
-                fillColor: '#3B82F6',
-                fillOpacity: 0.12
-            }).addTo(leafletMap);
-        }
-
-        recalculateDistances();
-        render();
-
-        updateGpsUi(
-            "ok",
-            "GPS Asli Aktif (" + lat.toFixed(5) + ", " + lng.toFixed(5) + ")" + (acc > 0 ? " ±" + acc + " m" : "")
-        );
-
-        if (flyToUser) {
-            leafletMap.flyTo([lat, lng], 15, { duration: 0.6 });
-            userMarker.openPopup();
-        }
-        if (showToastMsg) {
-            toast("Lokasi GPS asli device terdeteksi (" + lat.toFixed(5) + ", " + lng.toFixed(5) + "). Jarak warung diperbarui.");
-        }
-    }
-
-    function detectDeviceGps(showToastMsg, flyToUser) {
-        if (!navigator.geolocation) {
-            updateGpsUi("error", "Browser ini tidak mendukung Geolocation GPS.");
-            if (showToastMsg) toast("Browser Anda tidak mendukung fitur GPS Geolocation.");
-            return;
-        }
-        if (!window.isSecureContext) {
-            updateGpsUi("error", "GPS butuh akses HTTPS atau localhost.");
-            if (showToastMsg) toast("Akses GPS browser memerlukan localhost atau HTTPS.");
-            return;
-        }
-
-        const labelEl = $("locBtnLabel");
-        if (labelEl) labelEl.textContent = "Mendeteksi GPS...";
-        updateGpsUi("loading", "Mencari lokasi GPS asli device...");
-
-        navigator.geolocation.getCurrentPosition(
-            (pos) => {
-                if (labelEl) labelEl.textContent = "Lokasi GPS Device Saya";
-                applyRealDevicePosition(pos, showToastMsg, flyToUser);
-            },
-            (err) => {
-                if (labelEl) labelEl.textContent = "Lokasi GPS Device Saya";
-                let msg = "Gagal membaca GPS device. Menggunakan titik acuan awal.";
-                if (err && err.code === 1) {
-                    msg = "Izin lokasi ditolak browser. Aktifkan izin GPS di browser Anda.";
-                } else if (err && err.code === 2) {
-                    msg = "Sinyal lokasi device tidak tersedia saat ini.";
-                } else if (err && err.code === 3) {
-                    msg = "Waktu deteksi GPS habis. Coba klik tombol Lokasi GPS lagi.";
-                }
-                updateGpsUi("error", msg);
-                if (showToastMsg) {
-                    toast(msg);
-                    leafletMap.flyTo([userPos.lat, userPos.lng], 15, { duration: 0.6 });
-                }
-            },
-            {
-                enableHighAccuracy: true,
-                timeout: 12000,
-                maximumAge: 0
-            }
-        );
+    if ($("resetAllFiltersBtn")) {
+        $("resetAllFiltersBtn").onclick = resetAllFilters;
     }
 
     $("loc").onclick = () => {
-        detectDeviceGps(true, true);
+        triggerGpsSync(true, true);
     };
 
     const fitStoresBtn = $("fitStoresBtn");
     if (fitStoresBtn) {
         fitStoresBtn.onclick = () => {
-            const vis = filteredStores();
-            if (!vis.length) return;
-            const bounds = L.latLngBounds(vis.map((st) => [st.lat, st.lng]));
-            leafletMap.fitBounds(bounds, { padding: [24, 24], maxZoom: 15 });
+            showcaseMap.fitStores(filteredStores());
         };
     }
 
@@ -979,26 +897,21 @@ document.addEventListener("DOMContentLoaded", function () {
             const b = e.target.closest("[data-v]");
             if (!b) return;
             $("showcaseRoot").dataset.view = b.dataset.v;
-            $("btnViewList").className = b.dataset.v === 'list'
+            $("btnViewList").className = b.dataset.v === "list"
                 ? "px-3 py-1.5 text-xs font-bold bg-[#E74C3C] text-white cursor-pointer"
                 : "px-3 py-1.5 text-xs font-bold text-[#2C3E50] cursor-pointer";
-            $("btnViewMap").className = b.dataset.v === 'map'
+            $("btnViewMap").className = b.dataset.v === "map"
                 ? "px-3 py-1.5 text-xs font-bold bg-[#E74C3C] text-white cursor-pointer"
                 : "px-3 py-1.5 text-xs font-bold text-[#2C3E50] cursor-pointer";
-            if (b.dataset.v === 'map') {
-                setTimeout(() => leafletMap.invalidateSize(), 150);
+            if (b.dataset.v === "map") {
+                setTimeout(() => showcaseMap.invalidateSize(), 150);
             }
         };
     }
 
     $("list").onclick = (e) => {
         if (e.target.id === "widen") {
-            S.q = ""; $("q").value = "";
-            S.storeQuery = ""; $("storeSearchInput").value = "";
-            $("clearStoreSearchBtn").classList.add("hidden");
-            S.cat = ""; $("cat").value = "";
-            S.storeId = 0;
-            setRadius(0);
+            resetAllFilters();
             return;
         }
         const b = e.target.closest("[data-a]");
@@ -1067,16 +980,15 @@ document.addEventListener("DOMContentLoaded", function () {
 
     render();
     setTimeout(() => {
-        leafletMap.invalidateSize();
-        if (S.storeId && storeMarkerById[S.storeId]) {
+        showcaseMap.invalidateSize();
+        if (S.storeId) {
             const st = STORES.find((x) => x.id === S.storeId);
-            if (st) {
-                leafletMap.flyTo([st.lat, st.lng], 16, { duration: 0.4 });
-                storeMarkerById[S.storeId].openPopup();
-            }
+            if (st) showcaseMap.focusStore(st);
+        } else if (!INITIAL_USER_LOC.detected) {
+            showcaseMap.fitStores(filteredStores());
         }
     }, 200);
-    detectDeviceGps(false, S.storeId === 0);
+    triggerGpsSync(false, S.storeId === 0);
 });
 </script>
 

@@ -34,6 +34,7 @@ public class WarlokService {
     private final CartDAO cartDAO = new CartDAO();
     private final ReservasiDAO reservasiDAO = new ReservasiDAO();
     private final UlasanDAO ulasanDAO = new UlasanDAO();
+    private final ShowcaseMapService showcaseMapService = new ShowcaseMapService();
 
     public User authenticate(String loginInput, String rawPassword) throws WarlokException {
         if (loginInput == null || loginInput.trim().isEmpty() || rawPassword == null || rawPassword.isEmpty()) {
@@ -261,5 +262,9 @@ public class WarlokService {
 
     public UlasanDAO getUlasanDAO() {
         return ulasanDAO;
+    }
+
+    public ShowcaseMapService getShowcaseMapService() {
+        return showcaseMapService;
     }
 }

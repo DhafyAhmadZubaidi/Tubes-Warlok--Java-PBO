@@ -34,6 +34,16 @@ public final class FormatUtil {
         return "Rp " + rupiahNumber(nominal);
     }
 
+    public static String formatJarak(int meter) {
+        if (meter < 0) {
+            return "Menunggu GPS";
+        }
+        if (meter < 1000) {
+            return meter + " m";
+        }
+        return String.format(LOCALE_ID, "%.1f km", meter / 1000.0);
+    }
+
     public static String esc(String text) {
         if (text == null) {
             return "";

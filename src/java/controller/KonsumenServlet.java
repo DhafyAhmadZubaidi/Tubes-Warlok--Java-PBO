@@ -21,6 +21,7 @@ import model.Reservasi;
 import model.Store;
 import model.Ulasan;
 import model.User;
+import service.ShowcaseMapService;
 import util.FileUploadUtil;
 import util.JsonUtil;
 import util.PasswordUtil;
@@ -77,6 +78,11 @@ public class KonsumenServlet extends BaseWarlokServlet {
         long totalBelanjaSelesai = service.getReservasiDAO().sumCompletedByUser(user.getId());
 
         List<Store> allApprovedStores = service.getStoreDAO().findAllApprovedWithRelations();
+        ShowcaseMapService mapService = service.getShowcaseMapService();
+        ShowcaseMapService.DeviceLocation deviceLoc = mapService.resolveDeviceLocation(request, allApprovedStores);
+        if (deviceLoc.isDetected()) {
+            mapService.applyDeviceDistancesAndSort(allApprovedStores, deviceLoc);
+        }
         List<Store> tokoTerdekat = allApprovedStores.size() > 4
                 ? new ArrayList<>(allApprovedStores.subList(0, 4))
                 : allApprovedStores;
@@ -95,7 +101,11 @@ public class KonsumenServlet extends BaseWarlokServlet {
     private void showShowcase(HttpServletRequest request, HttpServletResponse response, User user)
             throws ServletException, IOException {
         String ctx = request.getContextPath();
+        ShowcaseMapService mapService = service.getShowcaseMapService();
         List<Store> stores = service.getStoreDAO().findAllApprovedWithRelations();
+        ShowcaseMapService.DeviceLocation deviceLoc = mapService.resolveDeviceLocation(request, stores);
+        mapService.applyDeviceDistancesAndSort(stores, deviceLoc);
+
         List<Produk> allProducts = new ArrayList<>();
         // Collection Set<String> untuk daftar kategori unik
         Set<String> categories = new LinkedHashSet<>();
@@ -127,6 +137,8 @@ public class KonsumenServlet extends BaseWarlokServlet {
         int initialStoreId = parseIntOrDefault(request.getParameter("store_id"), 0);
         String initialQuery = request.getParameter("q") != null ? request.getParameter("q") : "";
 
+        request.setAttribute("userLocationJson", deviceLoc.toJson(ctx));
+        request.setAttribute("mapConfigJson", mapService.buildMapConfigJson(stores, deviceLoc, 0));
         request.setAttribute("storesJson", toJsonArray(stores, ctx));
         request.setAttribute("showcaseJson", toJsonArray(allProducts, ctx));
         request.setAttribute("categories", categories);
