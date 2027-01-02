@@ -56,7 +56,7 @@
             </div>
             <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-200 text-xs font-bold">
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-                <span><%= totalTokoBuka %> Warung Buka Sekarang</span>
+                <span><span data-countup="<%= totalTokoBuka %>"><%= totalTokoBuka %></span> Warung Buka Sekarang</span>
             </span>
         </div>
 
@@ -107,7 +107,7 @@
            class="card-bubble p-4 flex items-center justify-between gap-3 hover:border-[#E74C3C] transition">
             <div>
                 <p class="text-xs font-semibold text-slate-500">Pesanan Aktif</p>
-                <p class="text-2xl font-extrabold text-[#2C3E50] mt-0.5"><%= jumlahAktif %> <span class="text-sm font-bold text-slate-500">Tiket</span></p>
+                <p class="text-2xl font-extrabold text-[#2C3E50] mt-0.5"><span data-countup="<%= jumlahAktif %>"><%= jumlahAktif %></span> <span class="text-sm font-bold text-slate-500">Tiket</span></p>
                 <p class="text-[11px] text-slate-400 mt-0.5">Menunggu konfirmasi atau diambil</p>
             </div>
             <span class="w-10 h-10 rounded-xl badge-amber bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
@@ -121,7 +121,7 @@
            class="card-bubble p-4 flex items-center justify-between gap-3 hover:border-[#E74C3C] transition">
             <div>
                 <p class="text-xs font-semibold text-slate-500">Keranjang Saat Ini</p>
-                <p class="text-2xl font-extrabold text-[#2C3E50] mt-0.5"><span id="statCartQty"><%= navCartQty %></span> <span class="text-sm font-bold text-slate-500">Item</span></p>
+                <p class="text-2xl font-extrabold text-[#2C3E50] mt-0.5"><span id="statCartQty" data-countup="<%= navCartQty %>"><%= navCartQty %></span> <span class="text-sm font-bold text-slate-500">Item</span></p>
                 <p class="text-[11px] text-slate-400 mt-0.5">Siap dikunci stoknya untuk pickup</p>
             </div>
             <span class="w-10 h-10 rounded-xl badge-brand bg-[#FDEAEA] text-[#C0392B] flex items-center justify-center shrink-0">
@@ -135,7 +135,7 @@
            class="card-bubble p-4 flex items-center justify-between gap-3 hover:border-[#E74C3C] transition">
             <div>
                 <p class="text-xs font-semibold text-slate-500">Akumulasi Belanja Selesai</p>
-                <p class="text-2xl font-extrabold text-[#2C3E50] mt-0.5">Rp <%= FormatUtil.rupiahNumber(totalBelanjaSelesai) %></p>
+                <p class="text-2xl font-extrabold text-[#2C3E50] mt-0.5" data-countup="<%= totalBelanjaSelesai %>" data-countup-prefix="Rp ">Rp <%= FormatUtil.rupiahNumber(totalBelanjaSelesai) %></p>
                 <p class="text-[11px] text-slate-400 mt-0.5">Total nilai reservasi tuntas</p>
             </div>
             <span class="w-10 h-10 rounded-xl badge-emerald bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
@@ -184,7 +184,6 @@
                            class="block p-4 rounded-xl surface-muted bg-slate-50/90 border border-slate-200 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-[#E74C3C] hover:bg-white hover:shadow-sm transition space-y-2 text-xs">
                             <div class="flex flex-wrap items-center justify-between gap-2">
                                 <div class="flex items-center gap-2">
-                                    <span class="font-mono font-bold bg-[#2C3E50] text-white px-2 py-0.5 rounded-md"><%= FormatUtil.esc(res.getKodeReservasi()) %></span>
                                     <span class="px-2.5 py-0.5 rounded-full font-bold <%= FormatUtil.statusReservasiBadgeClass(res.getStatus()) %>">
                                         <%= FormatUtil.esc(FormatUtil.statusReservasiLabel(res.getStatus())) %>
                                     </span>
@@ -237,7 +236,6 @@
                         <div class="p-4 rounded-xl surface-muted bg-slate-50/90 border border-slate-200 shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-wrap items-center justify-between gap-3 text-xs">
                             <div class="min-w-0 flex-1 space-y-1">
                                 <div class="flex flex-wrap items-center gap-2">
-                                    <span class="font-mono font-bold text-[#2C3E50]"><%= FormatUtil.esc(item.getKodeReservasi()) %></span>
                                     <span class="font-bold text-sm text-[#2C3E50] truncate"><%= item.getProduct() != null ? FormatUtil.esc(item.getProduct().getNama()) : "-" %></span>
                                 </div>
                                 <p class="text-slate-500">
@@ -255,7 +253,6 @@
                                        if (!sudahDiulas) { %>
                                     <button type="button"
                                             data-res-id="<%= item.getId() %>"
-                                            data-res-kode="<%= FormatUtil.esc(item.getKodeReservasi()) %>"
                                             data-store-id="<%= item.getStoreId() %>"
                                             data-store-name="<%= FormatUtil.esc(storeNm) %>"
                                             data-product-id="<%= item.getProductId() %>"
@@ -572,7 +569,6 @@
         <input type="hidden" name="rating_produk" id="rmRatingProduk" value="5">
 
         <div class="p-3 rounded-xl surface-muted bg-slate-50/90 border border-slate-200 space-y-0.5">
-            <p class="font-mono font-bold text-[#2C3E50]" id="rmKodeLabel">-</p>
             <p class="font-bold text-sm text-[#2C3E50]" id="rmProdukLabel">-</p>
             <p class="text-slate-500" id="rmStoreLabel">-</p>
         </div>
@@ -702,7 +698,11 @@ function showCartToast(message, isError) {
 function syncCartCounters(totalQty) {
     const qty = Number(totalQty || 0);
     const statQty = document.getElementById("statCartQty");
-    if (statQty) statQty.textContent = String(qty);
+    if (statQty) {
+        if (window.cancelWarlokCountUp) window.cancelWarlokCountUp(statQty);
+        statQty.dataset.countupDone = "1";
+        statQty.textContent = String(qty);
+    }
 
     const sidebarBadge = document.getElementById("sidebarCartBadge");
     const sidebarCount = document.getElementById("sidebarCartCount");
@@ -1157,7 +1157,6 @@ function openRatingModal(btn) {
     if (!dlg || !btn) return;
     document.getElementById("rmReservationId").value = btn.dataset.resId || "";
     document.getElementById("rmStoreId").value = btn.dataset.storeId || "";
-    document.getElementById("rmKodeLabel").textContent = btn.dataset.resKode || "-";
     const pName = btn.dataset.productName || "Produk";
     const sName = btn.dataset.storeName || "Warung Lokal";
     document.getElementById("rmProdukLabel").textContent = pName;

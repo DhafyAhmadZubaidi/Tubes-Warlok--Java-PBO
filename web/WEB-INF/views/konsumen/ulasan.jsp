@@ -99,9 +99,9 @@
                             <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold <%= rev.isAkuratSesuai() ? "badge-emerald bg-emerald-100 text-emerald-700" : "badge-amber bg-amber-100 text-amber-800" %>">
                                 <%= FormatUtil.esc(rev.getStatusAkurasi()) %>
                             </span>
-                            <% if (rev.getKodeReservasi() != null && !rev.getKodeReservasi().isEmpty()) { %>
+                            <% if (rev.getReservationId() != null && rev.getReservationId() > 0) { %>
                                 <span class="inline-block px-2 py-0.5 rounded text-[11px] font-bold badge-blue bg-blue-100 text-blue-800">
-                                    Transaksi Terverifikasi &bull; <%= FormatUtil.esc(rev.getKodeReservasi()) %>
+                                    Transaksi Terverifikasi
                                 </span>
                             <% } %>
                             <% if (rev.getProduct() != null) { %>
@@ -148,7 +148,7 @@
                                 <option value="<%= trx.getId() %>"
                                         data-store-id="<%= trx.getStoreId() %>"
                                         <%= selectedReservationId == trx.getId() ? "selected" : "" %>>
-                                    <%= FormatUtil.esc(trx.getKodeReservasi()) %> — <%= FormatUtil.esc(pNm) %> (<%= FormatUtil.esc(sNm) %>)
+                                    <%= FormatUtil.esc(pNm) %> — <%= FormatUtil.esc(sNm) %>
                                 </option>
                             <% } %>
                         </select>

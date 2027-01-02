@@ -78,20 +78,20 @@
     <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div class="card-bubble p-4 sm:p-5 flex flex-col justify-between gap-2">
             <p class="text-xs font-semibold text-slate-500">Total GMV Selesai</p>
-            <p class="text-2xl font-extrabold text-[#2C3E50] tracking-tight">Rp <%= FormatUtil.rupiahNumber(totalGmv) %></p>
-            <p class="text-[11px] font-semibold text-emerald-700">Hari ini: Rp <%= FormatUtil.rupiahNumber(todayGmv) %></p>
+            <p class="text-2xl font-extrabold text-[#2C3E50] tracking-tight" data-countup="<%= totalGmv %>" data-countup-prefix="Rp ">Rp <%= FormatUtil.rupiahNumber(totalGmv) %></p>
+            <p class="text-[11px] font-semibold text-emerald-700">Hari ini: <span data-countup="<%= todayGmv %>" data-countup-prefix="Rp ">Rp <%= FormatUtil.rupiahNumber(todayGmv) %></span></p>
         </div>
 
         <a href="<%= ctx %>/admin/verifikasi" class="card-bubble p-4 sm:p-5 hover:border-[#E74C3C] transition flex flex-col justify-between gap-2">
             <p class="text-xs font-semibold text-slate-500">Pengguna &amp; Katalog</p>
-            <p class="text-2xl font-extrabold text-[#2C3E50] tracking-tight"><%= totalUser %> <span class="text-sm font-bold text-slate-500">Akun</span></p>
+            <p class="text-2xl font-extrabold text-[#2C3E50] tracking-tight"><span data-countup="<%= totalUser %>"><%= totalUser %></span> <span class="text-sm font-bold text-slate-500">Akun</span></p>
             <p class="text-[11px] text-slate-500"><%= approvedMerchant %> Merchant &bull; <%= approvedKonsumen %> Konsumen &bull; <%= totalProduk %> SKU</p>
         </a>
 
         <div class="card-bubble p-4 sm:p-5 flex flex-col justify-between gap-2">
             <p class="text-xs font-semibold text-slate-500">Kesehatan Reservasi</p>
             <div class="flex items-baseline justify-between gap-2">
-                <p class="text-2xl font-extrabold text-[#2C3E50] tracking-tight"><%= totalReservasi %> <span class="text-sm font-bold text-slate-500">Tiket</span></p>
+                <p class="text-2xl font-extrabold text-[#2C3E50] tracking-tight"><span data-countup="<%= totalReservasi %>"><%= totalReservasi %></span> <span class="text-sm font-bold text-slate-500">Tiket</span></p>
                 <% if (closedTotal > 0) { %>
                     <span class="px-2 py-0.5 rounded-full text-[11px] font-bold <%= completionRate >= 80 ? "badge-emerald bg-emerald-100 text-emerald-800" : "badge-amber bg-amber-100 text-amber-800" %>">
                         <%= String.format(Locale.US, "%.0f", completionRate) %>% tuntas
@@ -108,7 +108,7 @@
         <div class="card-bubble p-4 sm:p-5 flex flex-col justify-between gap-2">
             <p class="text-xs font-semibold text-slate-500">Laporan &amp; Operasional</p>
             <div class="flex items-baseline justify-between gap-2">
-                <p class="text-2xl font-extrabold <%= ulasanTidakAkurat > 0 ? "text-[#E74C3C]" : "text-[#2C3E50]" %> tracking-tight"><%= ulasanTidakAkurat %> <span class="text-sm font-bold text-slate-500">Laporan</span></p>
+                <p class="text-2xl font-extrabold <%= ulasanTidakAkurat > 0 ? "text-[#E74C3C]" : "text-[#2C3E50]" %> tracking-tight"><span data-countup="<%= ulasanTidakAkurat %>"><%= ulasanTidakAkurat %></span> <span class="text-sm font-bold text-slate-500">Laporan</span></p>
                 <span class="px-2 py-0.5 rounded-full text-[11px] font-bold <%= tokoBeroperasi > 0 ? "badge-emerald bg-emerald-100 text-emerald-800" : "badge-slate bg-slate-200 text-slate-700" %>">
                     <%= tokoBeroperasi %> buka
                 </span>
@@ -402,8 +402,14 @@ function renderAdminTrend(metric) {
         }
     });
 
-    if (totalGmvEl) totalGmvEl.textContent = formatAdminRupiah(totalGmv);
-    if (totalOrdEl) totalOrdEl.textContent = totalOrders.toLocaleString("id-ID");
+    if (totalGmvEl) {
+        if (window.animateWarlokNumber) window.animateWarlokNumber(totalGmvEl, totalGmv, { prefix: "Rp ", duration: 600 });
+        else totalGmvEl.textContent = formatAdminRupiah(totalGmv);
+    }
+    if (totalOrdEl) {
+        if (window.animateWarlokNumber) window.animateWarlokNumber(totalOrdEl, totalOrders, { duration: 550 });
+        else totalOrdEl.textContent = totalOrders.toLocaleString("id-ID");
+    }
 
     if (!chartEl || !emptyEl) return;
 

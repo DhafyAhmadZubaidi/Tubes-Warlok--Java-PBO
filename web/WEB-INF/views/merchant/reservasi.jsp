@@ -66,7 +66,6 @@
             <div class="p-4 bg-[#F5F5F5] rounded-xl border border-gray-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div class="space-y-1">
                     <div class="flex flex-wrap items-center gap-2">
-                        <span class="bg-[#2C3E50] text-white font-mono font-bold px-2.5 py-0.5 rounded"><%= FormatUtil.esc(res.getKodeReservasi()) %></span>
                         <span class="font-extrabold text-sm text-[#2C3E50]"><%= res.getProduct() != null ? FormatUtil.esc(res.getProduct().getNama()) : "Produk" %> (<%= res.getJumlah() %> item)</span>
 
                         <% if ("ready".equalsIgnoreCase(res.getStatus())) { %>
@@ -105,7 +104,7 @@
                         </form>
                         <form action="<%= ctx %>/merchant/reservasi/status" method="POST"
                               data-verify-title="Verifikasi Penolakan Reservasi"
-                              data-verify-message="Reservasi <%= FormatUtil.esc(res.getKodeReservasi()) %> milik <%= FormatUtil.esc(pemesanNama) %> akan ditolak dan stok dikembalikan ke toko."
+                              data-verify-message="Reservasi ini milik <%= FormatUtil.esc(pemesanNama) %> akan ditolak dan stok dikembalikan ke toko."
                               data-verify-button="Ya, Tolak Reservasi">
                             <input type="hidden" name="reservation_id" value="<%= res.getId() %>">
                             <input type="hidden" name="aksi" value="tolak">

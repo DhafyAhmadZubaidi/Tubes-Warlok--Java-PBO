@@ -59,6 +59,77 @@
             this.initProfileDropdown();
             this.initMobileSidebar();
             this.initTwoStepVerification();
+            this.initCountUpAnimations();
+        }
+
+        animateNumber(el, target, opts) {
+            if (!el) return;
+            if (el._warlokCountRaf) {
+                cancelAnimationFrame(el._warlokCountRaf);
+                el._warlokCountRaf = null;
+            }
+            const cfg = opts || {};
+            const prefix = cfg.prefix || "";
+            const suffix = cfg.suffix || "";
+            const decimals = Number.isInteger(cfg.decimals) ? cfg.decimals : 0;
+            const duration = Number.isFinite(cfg.duration) ? cfg.duration : 700;
+            const finalVal = Number(target);
+            const formatVal = (n) => prefix + n.toLocaleString("id-ID", {
+                minimumFractionDigits: decimals,
+                maximumFractionDigits: decimals
+            }) + suffix;
+
+            const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            if (reduced || !Number.isFinite(finalVal) || finalVal <= 0 || duration <= 0) {
+                el.textContent = formatVal(Number.isFinite(finalVal) ? finalVal : 0);
+                return;
+            }
+
+            const startTs = performance.now();
+            const step = (now) => {
+                const progress = Math.min(1, (now - startTs) / duration);
+                const eased = 1 - Math.pow(1 - progress, 3);
+                const current = finalVal * eased;
+                const display = decimals > 0 ? current : Math.round(current);
+                el.textContent = formatVal(progress >= 1 ? finalVal : display);
+                if (progress < 1) {
+                    el._warlokCountRaf = requestAnimationFrame(step);
+                } else {
+                    el._warlokCountRaf = null;
+                }
+            };
+            el._warlokCountRaf = requestAnimationFrame(step);
+        }
+
+        initCountUpAnimations() {
+            const nodes = Array.from(document.querySelectorAll("[data-countup]"));
+            if (nodes.length === 0) return;
+
+            const runNode = (el) => {
+                if (el.dataset.countupDone === "1") return;
+                el.dataset.countupDone = "1";
+                const target = Number(el.getAttribute("data-countup"));
+                this.animateNumber(el, target, {
+                    prefix: el.getAttribute("data-countup-prefix") || "",
+                    suffix: el.getAttribute("data-countup-suffix") || "",
+                    decimals: Number(el.getAttribute("data-countup-decimals") || 0),
+                    duration: Number(el.getAttribute("data-countup-duration") || 700)
+                });
+            };
+
+            if ("IntersectionObserver" in window) {
+                const observer = new IntersectionObserver((entries) => {
+                    entries.forEach((entry) => {
+                        if (entry.isIntersecting) {
+                            runNode(entry.target);
+                            observer.unobserve(entry.target);
+                        }
+                    });
+                }, { threshold: 0.15 });
+                nodes.forEach((el) => observer.observe(el));
+            } else {
+                nodes.forEach(runNode);
+            }
         }
 
         syncFontButtons(activeSize) {
@@ -277,6 +348,13 @@
     };
     window.warlokConfirm2Step = (opts) => {
         if (themeCtrl.openConfirmModal) themeCtrl.openConfirmModal(opts);
+    };
+    window.animateWarlokNumber = (el, target, opts) => themeCtrl.animateNumber(el, target, opts);
+    window.cancelWarlokCountUp = (el) => {
+        if (el && el._warlokCountRaf) {
+            cancelAnimationFrame(el._warlokCountRaf);
+            el._warlokCountRaf = null;
+        }
     };
 
     if (document.readyState === "loading") {

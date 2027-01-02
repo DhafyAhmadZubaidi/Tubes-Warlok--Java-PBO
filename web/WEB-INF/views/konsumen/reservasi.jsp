@@ -293,7 +293,6 @@
             <div class="p-4 bg-[#F5F5F5] rounded-xl border border-gray-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div class="space-y-1">
                     <div class="flex flex-wrap items-center gap-2">
-                        <span class="bg-[#2C3E50] text-white font-mono font-bold px-2.5 py-0.5 rounded"><%= FormatUtil.esc(res.getKodeReservasi()) %></span>
                         <span class="font-extrabold text-sm text-[#2C3E50]"><%= res.getProduct() != null ? FormatUtil.esc(res.getProduct().getNama()) : "Produk" %> (<%= res.getJumlah() %> item)</span>
 
                         <% if ("ready".equalsIgnoreCase(res.getStatus())) { %>
@@ -324,7 +323,7 @@
                     <div class="flex flex-wrap gap-2 shrink-0">
                         <form action="<%= ctx %>/konsumen/reservasi/selesai" method="POST"
                               data-verify-title="Konfirmasi Pengambilan &amp; Pembayaran"
-                              data-verify-message="Konfirmasi bahwa Anda sudah menerima barang dan menyelesaikan pembayaran tiket <%= FormatUtil.esc(res.getKodeReservasi()) %> di warung."
+                              data-verify-message="Konfirmasi bahwa Anda sudah menerima barang dan menyelesaikan pembayaran pesanan <%= res.getProduct() != null ? FormatUtil.esc(res.getProduct().getNama()) : "produk ini" %> di warung."
                               data-verify-button="Ya, Pesanan Selesai">
                             <input type="hidden" name="reservation_id" value="<%= res.getId() %>">
                             <button type="submit" class="px-3.5 py-2 bg-green-600 hover:bg-green-700 text-white font-bold rounded-lg cursor-pointer transition inline-flex items-center gap-1.5">
@@ -337,7 +336,7 @@
 
                         <form action="<%= ctx %>/konsumen/reservasi/batal" method="POST"
                               data-verify-title="Verifikasi Pembatalan Reservasi"
-                              data-verify-message="Tiket reservasi <%= FormatUtil.esc(res.getKodeReservasi()) %> akan dibatalkan dan kuota stok dikembalikan ke etalase warung."
+                              data-verify-message="Pesanan <%= res.getProduct() != null ? FormatUtil.esc(res.getProduct().getNama()) : "produk ini" %> akan dibatalkan dan kuota stok dikembalikan ke etalase warung."
                               data-verify-button="Ya, Batalkan Tiket">
                             <input type="hidden" name="reservation_id" value="<%= res.getId() %>">
                             <button type="submit" class="px-3.5 py-2 bg-gray-300 hover:bg-gray-400 text-[#2C3E50] font-bold rounded-lg cursor-pointer transition">

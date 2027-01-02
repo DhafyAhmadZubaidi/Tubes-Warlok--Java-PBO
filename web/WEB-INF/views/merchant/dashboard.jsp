@@ -164,7 +164,7 @@
            class="card-bubble p-4 hover:border-[#E74C3C] transition flex flex-col justify-between gap-2">
             <p class="text-xs font-semibold text-slate-500">Perlu Dikonfirmasi</p>
             <div class="flex items-end justify-between">
-                <span class="text-2xl sm:text-3xl font-extrabold <%= countPending > 0 ? "text-[#E74C3C]" : "text-[#2C3E50]" %>"><%= countPending %></span>
+                <span class="text-2xl sm:text-3xl font-extrabold <%= countPending > 0 ? "text-[#E74C3C]" : "text-[#2C3E50]" %>" data-countup="<%= countPending %>"><%= countPending %></span>
                 <span class="px-2 py-0.5 rounded-full text-[11px] font-bold <%= countPending > 0 ? "badge-amber bg-amber-100 text-amber-800" : "badge-slate bg-slate-200 text-slate-700" %>">
                     <%= countPending > 0 ? "Tindak lanjuti" : "Aman" %>
                 </span>
@@ -175,7 +175,7 @@
            class="card-bubble p-4 hover:border-[#E74C3C] transition flex flex-col justify-between gap-2">
             <p class="text-xs font-semibold text-slate-500">Siap Diambil</p>
             <div class="flex items-end justify-between">
-                <span class="text-2xl sm:text-3xl font-extrabold text-[#2C3E50]"><%= countReady %></span>
+                <span class="text-2xl sm:text-3xl font-extrabold text-[#2C3E50]" data-countup="<%= countReady %>"><%= countReady %></span>
                 <span class="px-2 py-0.5 rounded-full text-[11px] font-bold <%= countReady > 0 ? "badge-blue bg-blue-100 text-blue-800" : "badge-slate bg-slate-200 text-slate-700" %>">
                     <%= countReady > 0 ? "Menunggu pembeli" : "Kosong" %>
                 </span>
@@ -186,7 +186,7 @@
            class="card-bubble p-4 hover:border-[#E74C3C] transition flex flex-col justify-between gap-2">
             <p class="text-xs font-semibold text-slate-500">Stok Menipis / Habis</p>
             <div class="flex items-end justify-between">
-                <span class="text-2xl sm:text-3xl font-extrabold <%= (stokUrgent != null && !stokUrgent.isEmpty()) ? "text-[#E74C3C]" : "text-[#2C3E50]" %>"><%= stokUrgent != null ? stokUrgent.size() : 0 %></span>
+                <span class="text-2xl sm:text-3xl font-extrabold <%= (stokUrgent != null && !stokUrgent.isEmpty()) ? "text-[#E74C3C]" : "text-[#2C3E50]" %>" data-countup="<%= stokUrgent != null ? stokUrgent.size() : 0 %>"><%= stokUrgent != null ? stokUrgent.size() : 0 %></span>
                 <span class="px-2 py-0.5 rounded-full text-[11px] font-bold <%= (stokUrgent != null && !stokUrgent.isEmpty()) ? "badge-red bg-red-100 text-red-700" : "badge-emerald bg-emerald-100 text-emerald-800" %>">
                     <%= (stokUrgent != null && !stokUrgent.isEmpty()) ? "Perlu restock" : "Aman" %>
                 </span>
@@ -197,7 +197,7 @@
            class="card-bubble p-4 hover:border-[#E74C3C] transition flex flex-col justify-between gap-2">
             <p class="text-xs font-semibold text-slate-500">Ulasan Belum Dibalas</p>
             <div class="flex items-end justify-between">
-                <span class="text-2xl sm:text-3xl font-extrabold text-[#2C3E50]"><%= unrepliedReviews %></span>
+                <span class="text-2xl sm:text-3xl font-extrabold text-[#2C3E50]" data-countup="<%= unrepliedReviews %>"><%= unrepliedReviews %></span>
                 <span class="px-2 py-0.5 rounded-full text-[11px] font-bold <%= unrepliedReviews > 0 ? "badge-brand bg-[#FDEAEA] text-[#C0392B]" : "badge-emerald bg-emerald-100 text-emerald-800" %>">
                     <%= unrepliedReviews > 0 ? "Balas sekarang" : "Lengkap" %>
                 </span>
@@ -214,7 +214,7 @@
                 <div class="flex items-start justify-between gap-3">
                     <div>
                         <h3 class="font-extrabold text-[#2C3E50] text-base">Pendapatan Hari Ini</h3>
-                        <p class="text-3xl font-extrabold text-[#2C3E50] tracking-tight mt-1">Rp <%= FormatUtil.rupiahNumber(pendapatanHariIni) %></p>
+                        <p class="text-3xl font-extrabold text-[#2C3E50] tracking-tight mt-1" data-countup="<%= pendapatanHariIni %>" data-countup-prefix="Rp ">Rp <%= FormatUtil.rupiahNumber(pendapatanHariIni) %></p>
                     </div>
                     <span class="px-2.5 py-1 rounded-full text-[11px] font-bold shrink-0 <%= deltaClass %>">
                         <%= FormatUtil.esc(deltaText) %>
@@ -231,7 +231,7 @@
                         </button>
                     </div>
                     <div class="flex items-baseline justify-between gap-2">
-                        <span class="text-xl font-extrabold text-[#2C3E50]">Rp <%= FormatUtil.rupiahNumber(omzetBulanIni) %></span>
+                        <span class="text-xl font-extrabold text-[#2C3E50]" data-countup="<%= omzetBulanIni %>" data-countup-prefix="Rp ">Rp <%= FormatUtil.rupiahNumber(omzetBulanIni) %></span>
                         <span class="text-xs font-semibold text-slate-500">dari Rp <%= FormatUtil.rupiahNumber(store.getTargetBulanan()) %></span>
                     </div>
                     <div class="w-full h-2.5 rounded-full bg-slate-200 overflow-hidden" role="progressbar"
@@ -247,11 +247,11 @@
             <div class="pt-4 border-t border-slate-100 grid grid-cols-2 gap-3 text-xs">
                 <div>
                     <p class="text-slate-500">Total Omzet Selesai</p>
-                    <p class="font-extrabold text-[#2C3E50] text-sm mt-0.5">Rp <%= FormatUtil.rupiahNumber(omzetSelesai) %></p>
+                    <p class="font-extrabold text-[#2C3E50] text-sm mt-0.5" data-countup="<%= omzetSelesai %>" data-countup-prefix="Rp ">Rp <%= FormatUtil.rupiahNumber(omzetSelesai) %></p>
                 </div>
                 <div>
                     <p class="text-slate-500">Nilai Antrean Aktif</p>
-                    <p class="font-extrabold text-[#2C3E50] text-sm mt-0.5">Rp <%= FormatUtil.rupiahNumber(estimasiAntrean) %></p>
+                    <p class="font-extrabold text-[#2C3E50] text-sm mt-0.5" data-countup="<%= estimasiAntrean %>" data-countup-prefix="Rp ">Rp <%= FormatUtil.rupiahNumber(estimasiAntrean) %></p>
                 </div>
             </div>
         </section>
@@ -342,7 +342,6 @@
                         <div class="p-3.5 rounded-xl surface-muted bg-slate-50/90 border <%= expired ? "border-red-300" : "border-slate-200" %> shadow-[0_1px_2px_rgba(15,23,42,0.04)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                             <div class="min-w-0 space-y-1">
                                 <div class="flex flex-wrap items-center gap-2">
-                                    <span class="font-mono font-bold bg-[#2C3E50] text-white px-2 py-0.5 rounded-md"><%= FormatUtil.esc(res.getKodeReservasi()) %></span>
                                     <span class="px-2.5 py-0.5 rounded-full font-bold <%= FormatUtil.statusReservasiBadgeClass(res.getStatus()) %>">
                                         <%= FormatUtil.esc(FormatUtil.statusReservasiLabel(res.getStatus())) %>
                                     </span>
@@ -370,7 +369,7 @@
                                     <form action="<%= ctx %>/merchant/reservasi/status" method="POST"
                                           data-verify-title="Tolak Reservasi &amp; Kembalikan Stok?"
                                           data-verify-message="Stok produk akan dikembalikan otomatis ke etalase toko Anda."
-                                          data-verify-summary="<%= FormatUtil.esc(res.getKodeReservasi()) %> &bull; <%= FormatUtil.esc(namaProduk) %> (x<%= res.getJumlah() %>)"
+                                          data-verify-summary="<%= FormatUtil.esc(namaProduk) %> (x<%= res.getJumlah() %>)"
                                           data-verify-button="Ya, Tolak &amp; Kembalikan Stok">
                                         <input type="hidden" name="reservation_id" value="<%= res.getId() %>">
                                         <input type="hidden" name="aksi" value="tolak">
@@ -382,7 +381,7 @@
                                     <form action="<%= ctx %>/merchant/reservasi/status" method="POST"
                                           data-verify-title="Selesaikan Pengambilan Pesanan?"
                                           data-verify-message="Pastikan pembeli sudah mengambil barang dan menyelesaikan pembayaran di warung."
-                                          data-verify-summary="<%= FormatUtil.esc(res.getKodeReservasi()) %> &bull; <%= FormatUtil.esc(namaProduk) %> (x<%= res.getJumlah() %>) &bull; Rp <%= FormatUtil.rupiahNumber(res.getTotalHarga()) %>"
+                                          data-verify-summary="<%= FormatUtil.esc(namaProduk) %> (x<%= res.getJumlah() %>) &bull; Rp <%= FormatUtil.rupiahNumber(res.getTotalHarga()) %>"
                                           data-verify-button="Ya, Pesanan Selesai">
                                         <input type="hidden" name="reservation_id" value="<%= res.getId() %>">
                                         <input type="hidden" name="aksi" value="selesai">
@@ -394,7 +393,7 @@
                                         <form action="<%= ctx %>/merchant/reservasi/status" method="POST"
                                               data-verify-title="Tolak Reservasi &amp; Kembalikan Stok?"
                                               data-verify-message="Batas ambil sudah lewat. Tolak tiket ini agar stok yang terkunci kembali ke etalase."
-                                              data-verify-summary="<%= FormatUtil.esc(res.getKodeReservasi()) %> &bull; <%= FormatUtil.esc(namaProduk) %> (x<%= res.getJumlah() %>)"
+                                              data-verify-summary="<%= FormatUtil.esc(namaProduk) %> (x<%= res.getJumlah() %>)"
                                               data-verify-button="Ya, Batalkan &amp; Kembalikan Stok">
                                             <input type="hidden" name="reservation_id" value="<%= res.getId() %>">
                                             <input type="hidden" name="aksi" value="tolak">
@@ -536,7 +535,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
             <div>
                 <h3 class="font-extrabold text-[#2C3E50] text-base">Validasi Stok oleh Komunitas</h3>
-                <p class="text-xs text-slate-500 mt-0.5">Skor akurasi: <b class="text-[#2C3E50]"><%= skorAkurasi %>%</b> dari <%= totalVotes %> voting mahasiswa</p>
+                <p class="text-xs text-slate-500 mt-0.5">Skor akurasi: <b class="text-[#2C3E50]" data-countup="<%= skorAkurasi %>" data-countup-suffix="%"><%= skorAkurasi %>%</b> dari <%= totalVotes %> voting mahasiswa</p>
             </div>
             <a href="<%= ctx %>/merchant/ulasan" class="text-xs font-bold text-[#E74C3C] hover:underline flex items-center gap-1 shrink-0">
                 <span>Lihat Semua Ulasan</span>
@@ -700,9 +699,15 @@ function renderMerchantTrend() {
         }
     });
 
-    if (totalOrdEl) totalOrdEl.textContent = totalOrders.toLocaleString("id-ID");
+    if (totalOrdEl) {
+        if (window.animateWarlokNumber) window.animateWarlokNumber(totalOrdEl, totalOrders, { duration: 550 });
+        else totalOrdEl.textContent = totalOrders.toLocaleString("id-ID");
+    }
     if (ordLabelEl) ordLabelEl.textContent = mode === "7d" ? "Reservasi (7 hari)" : "Reservasi (6 bulan)";
-    if (totalRevEl) totalRevEl.textContent = formatRupiahId(totalRevenue);
+    if (totalRevEl) {
+        if (window.animateWarlokNumber) window.animateWarlokNumber(totalRevEl, totalRevenue, { prefix: "Rp ", duration: 600 });
+        else totalRevEl.textContent = formatRupiahId(totalRevenue);
+    }
 
     if (!container || !emptyEl) return;
 
