@@ -16,6 +16,14 @@
     int cartTotalHarga = cartTotalHargaObj != null ? cartTotalHargaObj : 0;
     List<Reservasi> reservations = (List<Reservasi>) request.getAttribute("reservations");
     int groupCount = cartGroupedByStore != null ? cartGroupedByStore.size() : 0;
+    int menungguUlasanCount = 0;
+    if (reservations != null) {
+        for (Reservasi rItem : reservations) {
+            if (rItem.isBisaDiulas()) {
+                menungguUlasanCount++;
+            }
+        }
+    }
 %>
 <jsp:include page="/WEB-INF/views/partials/layout-top.jsp" />
 
@@ -277,11 +285,18 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
                 <h3 class="text-base font-extrabold text-[#2C3E50]">Tiket Reservasi &amp; Pesanan Pick-Up Saya</h3>
-                <p class="text-gray-500 mt-0.5">Tunjukkan kode tiket berikut saat mengambil dan membayar barang di kasir warung lokal.</p>
+                <p class="text-gray-500 mt-0.5">Tunjukkan kode tiket berikut saat mengambil dan membayar barang di kasir warung lokal. Setelah pesanan selesai, tombol <b>Beri Ulasan</b> akan muncul otomatis untuk menilai produk dan toko.</p>
             </div>
-            <span class="px-3 py-1 rounded-full bg-slate-100 text-[#2C3E50] font-bold">
-                <%= reservations != null ? reservations.size() : 0 %> Tiket Tercatat
-            </span>
+            <div class="flex flex-wrap items-center gap-2">
+                <% if (menungguUlasanCount > 0) { %>
+                    <a href="<%= ctx %>/konsumen/ulasan" class="px-3 py-1 rounded-full bg-amber-100 text-amber-800 hover:bg-amber-200 font-bold transition">
+                        <%= menungguUlasanCount %> Pesanan Menunggu Ulasan
+                    </a>
+                <% } %>
+                <span class="px-3 py-1 rounded-full bg-slate-100 text-[#2C3E50] font-bold">
+                    <%= reservations != null ? reservations.size() : 0 %> Tiket Tercatat
+                </span>
+            </div>
         </div>
 
         <% if (reservations != null && !reservations.isEmpty()) {
@@ -340,6 +355,26 @@
                                 Batalkan
                             </button>
                         </form>
+                    </div>
+                <% } else if (res.isBisaDiulas()) { %>
+                    <div class="flex flex-wrap gap-2 shrink-0">
+                        <a href="<%= ctx %>/konsumen/ulasan?reservation_id=<%= res.getId() %>"
+                           class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-lg transition inline-flex items-center gap-1.5 shadow-sm">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-4 h-4">
+                                <path fill-rule="evenodd" d="M10.788 3.21c.448-1.077 1.976-1.077 2.424 0l2.082 5.006 5.404.434c1.164.093 1.636 1.545.749 2.305l-4.117 3.527 1.257 5.273c.271 1.136-.964 2.033-1.96 1.425L12 18.354 7.373 21.18c-.996.608-2.231-.29-1.96-1.425l1.257-5.273-4.117-3.527c-.887-.76-.415-2.212.749-2.305l5.404-.434 2.082-5.005Z" clip-rule="evenodd" />
+                            </svg>
+                            <span>Beri Ulasan</span>
+                        </a>
+                    </div>
+                <% } else if ("completed".equalsIgnoreCase(res.getStatus()) && res.isSudahDiulas()) { %>
+                    <div class="flex flex-wrap gap-2 shrink-0">
+                        <a href="<%= ctx %>/konsumen/ulasan"
+                           class="px-3.5 py-2 bg-emerald-100 hover:bg-emerald-200 text-emerald-700 font-bold rounded-lg transition inline-flex items-center gap-1.5">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-3.5 h-3.5">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
+                            </svg>
+                            <span>Sudah Diulas</span>
+                        </a>
                     </div>
                 <% } %>
             </div>

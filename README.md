@@ -11,11 +11,11 @@ Proyek Tugas Besar **Pemrograman Berorientasi Objek (PBO)** berbasis **Java Web 
    - **Dashboard**: Kartu member digital, ringkasan reservasi aktif, warung terdekat, dan aktivitas komunitas.
    - **Showcase & Peta Leaflet**: Pencarian barang berdasarkan radius Haversine, filter kategori & jam operasional warung, peta interaktif Leaflet.js, komparasi harga hingga 3 produk, dan tambah keranjang asynchronous via **JavaScript ES6 OOP** ke REST API Java (`/api/cart/add`).
    - **Keranjang & Reservasi Barang**: Pengelompokan keranjang per warung, checkout 2-tahap untuk kunci (*hold*) stok 15/30/60 menit dalam transaksi JDBC atomik, serta penyelesaian/pembatalan tiket.
-   - **Ulasan Komunitas & Profil**: Voting stok (`Sesuai` / `Kosong`), kirim ulasan & laporan akurasi, upload foto profil, serta beralih role menjadi Merchant.
+   - **Ulasan Pembeli Terverifikasi & Profil**: Tombol **Beri Ulasan** muncul otomatis seperti e-commerce setelah transaksi reservasi selesai diambil, dengan penilaian terpisah untuk **Rating Toko** (wajib) dan **Rating Produk** (opsional / bebas diisi atau dikosongkan, anti-rating sembarangan), upload foto profil, serta beralih role menjadi Merchant.
 3. **Merchant (`merchant`)**
-   - **Dashboard**: Digital Merchant Card, quick-toggle Buka/Tutup warung, grafik interaktif tren kunjungan mahasiswa, antrean reservasi masuk, validasi komunitas, dan peringatan stok menipis.
+   - **Dashboard**: Digital Merchant Card, quick-toggle Buka/Tutup warung, grafik interaktif tren kunjungan mahasiswa, antrean reservasi masuk, ringkasan rating produk & toko, dan peringatan stok menipis.
    - **Kelola Toko**: Pengaturan jam kerja WIB, pemilih koordinat peta Leaflet *drag-and-drop*, serta CRUD master produk dengan foto hybrid (upload JPG/PNG, link URL, atau katalog bawaan) dan quick-toggle status etalase.
-   - **Reservasi Masuk, Review Ulasan & Profil**: Terima/Selesai Ambil/Tolak tiket reservasi, balas ulasan konsumen, rekap voting stok, serta pengaturan profil & peralihan role.
+   - **Reservasi Masuk, Review Ulasan & Profil**: Terima/Selesai Ambil/Tolak tiket reservasi, balas ulasan pembeli terverifikasi, pantau rekap **Rating Produk** dan **Rating Toko** secara terpisah, serta pengaturan profil & peralihan role.
 
 ## Daftar Akun Default (`PBO_warlok`)
 

@@ -112,6 +112,7 @@ package "model" {
         +hitungJarakMeter(latKonsumen: double, lngKonsumen: double): int
         +isOperatingNow(): boolean
         +getAverageRating(): double
+        +getAverageProductRating(): double
         +countReadyProducts(): int
         +validasi(): void
         +toJson(contextPath: String): String
@@ -128,8 +129,8 @@ package "model" {
         -stokMinimum: int
         -gambar: String
         -aktif: boolean
-        -voteSesuai: int
-        -voteKosong: int
+        -ratingProduk: double
+        -jumlahUlasanProduk: int
         -store: Store
         +{static} generateSKU(namaProduk: String): String
         +getStatusStok(): String
@@ -162,18 +163,26 @@ package "model" {
         -metodeBayar: String
         -status: String
         -batasAmbil: Timestamp
+        -sudahDiulas: boolean
         +{static} generateKodeReservasi(): String
         +isAktif(): boolean
+        +isBisaDiulas(): boolean
         +validasi(): void
     }
 
     class Ulasan {
+        -reservationId: int
         -userId: int
         -storeId: int
-        -rating: int
+        -productId: int
+        -ratingToko: int
+        -ratingProduk: Integer
         -statusAkurasi: String
+        -komentarProduk: String
         -komentar: String
         -balasanMerchant: String
+        +hasRatingProduk(): boolean
+        +hasKomentarProduk(): boolean
         +isAkuratSesuai(): boolean
         +validasi(): void
     }
@@ -276,7 +285,9 @@ Reservasi "*" --> "1" Store : warung
 Reservasi "*" --> "1" Produk : barang
 CartItem "*" --> "1" Produk : item
 Ulasan "*" --> "1" User : penulis
-Ulasan "*" --> "1" Store : target
+Ulasan "*" --> "1" Store : targetToko
+Ulasan "*" --> "1" Produk : targetProduk
+Ulasan "0..1" --> "1" Reservasi : transaksiTerverifikasi
 BaseWarlokServlet --> WarlokService : uses
 WarlokService --> UserDAO
 WarlokService --> StoreDAO

@@ -58,7 +58,7 @@ public class KonsumenServlet extends BaseWarlokServlet {
                 showReservasi(request, response, user);
                 break;
             case "/ulasan":
-                showUlasan(request, response);
+                showUlasan(request, response, user);
                 break;
             case "/profil":
                 request.setAttribute("user", user);
@@ -172,19 +172,23 @@ public class KonsumenServlet extends BaseWarlokServlet {
         forwardView(request, response, "konsumen/reservasi.jsp", "konsumen.reservasi");
     }
 
-    private void showUlasan(HttpServletRequest request, HttpServletResponse response)
+    private void showUlasan(HttpServletRequest request, HttpServletResponse response, User user)
             throws ServletException, IOException {
         int selectedStoreId = parseIntOrDefault(request.getParameter("store_id"), 0);
+        int selectedReservationId = parseIntOrDefault(request.getParameter("reservation_id"), 0);
         Integer filterStore = selectedStoreId > 0 ? selectedStoreId : null;
 
-        List<Store> stores = service.getStoreDAO().findAllApprovedWithRelations();
-        List<Produk> productsForVote = service.getProdukDAO().findProductsForVoting(filterStore, 6);
+        List<Reservasi> pesananBelumDiulas = service.getReservasiDAO().findUnreviewedCompletedByUser(user.getId());
+        if (selectedReservationId <= 0 && !pesananBelumDiulas.isEmpty()) {
+            selectedReservationId = pesananBelumDiulas.get(0).getId();
+        }
+
         List<Ulasan> reviews = service.getUlasanDAO().findFiltered(filterStore, 0);
 
-        request.setAttribute("stores", stores);
-        request.setAttribute("productsForVote", productsForVote);
+        request.setAttribute("pesananBelumDiulas", pesananBelumDiulas);
         request.setAttribute("reviews", reviews);
         request.setAttribute("selectedStoreId", selectedStoreId);
+        request.setAttribute("selectedReservationId", selectedReservationId);
         forwardView(request, response, "konsumen/ulasan.jsp", "konsumen.ulasan");
     }
 
@@ -225,9 +229,6 @@ public class KonsumenServlet extends BaseWarlokServlet {
                     return;
                 case "/ulasan/store":
                     handleStoreUlasan(request, response, user);
-                    return;
-                case "/ulasan/vote":
-                    handleVoteProduk(request, response);
                     return;
                 case "/profil/update":
                     handleUpdateProfil(request, response, user);
@@ -372,7 +373,8 @@ public class KonsumenServlet extends BaseWarlokServlet {
         int resId = parseIntRequired(request.getParameter("reservation_id"), "Tiket Reservasi");
         Reservasi r = service.getReservasiDAO().completeByKonsumen(resId, user.getId());
         if (r != null) {
-            setFlashSuccess(request.getSession(), "Pesanan " + r.getKodeReservasi() + " selesai diambil dan dibayar di lokasi.");
+            setFlashSuccess(request.getSession(), "Pesanan " + r.getKodeReservasi()
+                    + " selesai diambil dan dibayar di lokasi. Tombol Beri Ulasan kini aktif untuk menilai produk dan toko.");
         }
         redirectBackOr(request, response, "/konsumen/reservasi");
     }
@@ -389,41 +391,35 @@ public class KonsumenServlet extends BaseWarlokServlet {
 
     private void handleStoreUlasan(HttpServletRequest request, HttpServletResponse response, User user)
             throws Exception {
-        int storeId = parseIntRequired(request.getParameter("store_id"), "Warung");
-        int rating = parseIntRequired(request.getParameter("rating"), "Rating");
-        String statusAkurasi = request.getParameter("status_akurasi");
-        String komentar = request.getParameter("komentar");
-
-        Ulasan ulasan = new Ulasan();
-        ulasan.setUserId(user.getId());
-        ulasan.setStoreId(storeId);
-        ulasan.setRating(rating);
-        ulasan.setStatusAkurasi(statusAkurasi != null ? statusAkurasi.trim() : "");
-        ulasan.setKomentar(komentar != null ? komentar.trim() : "");
-        ulasan.validasi();
-
-        service.getUlasanDAO().insert(ulasan);
-        setFlashSuccess(request.getSession(), "Ulasan pelayanan toko dan laporan akurasi stok berhasil dikirim.");
-        response.sendRedirect(request.getContextPath() + "/konsumen/ulasan");
-    }
-
-    private void handleVoteProduk(HttpServletRequest request, HttpServletResponse response)
-            throws Exception {
-        int productId = parseIntRequired(request.getParameter("product_id"), "Produk");
-        String tipe = request.getParameter("tipe");
-        Produk p = service.getProdukDAO().findById(productId);
-        if (p == null) {
-            throw new ValidasiException("Produk tidak ditemukan.");
+        int reservationId = parseIntRequired(request.getParameter("reservation_id"), "Pesanan Selesai");
+        // Rating Produk bersifat opsional (konsumen bebas mengisi atau mengosongkan)
+        String ratingProdukRaw = request.getParameter("rating_produk");
+        Integer ratingProduk = null;
+        if (ratingProdukRaw != null && !ratingProdukRaw.trim().isEmpty()) {
+            int parsedProduk = parseIntOrDefault(ratingProdukRaw, 0);
+            if (parsedProduk > 0) {
+                ratingProduk = parsedProduk;
+            }
         }
+        int ratingToko = parseIntRequired(request.getParameter("rating_toko"), "Rating Toko");
+        String statusAkurasi = request.getParameter("status_akurasi");
+        String komentarProduk = request.getParameter("komentar_produk");
+        String komentarToko = request.getParameter("komentar");
 
-        boolean isSesuai = "sesuai".equalsIgnoreCase(tipe);
-        service.getProdukDAO().incrementVote(productId, isSesuai);
-
-        String pesan = isSesuai
-                ? "Terima kasih. Voting Stok Sesuai untuk " + p.getNama() + " berhasil dicatat."
-                : "Laporan Stok Kosong untuk " + p.getNama() + " telah dicatat.";
-        setFlashSuccess(request.getSession(), pesan);
-        redirectBackOr(request, response, "/konsumen/ulasan");
+        service.submitVerifiedReview(
+                user.getId(),
+                reservationId,
+                ratingProduk,
+                ratingToko,
+                statusAkurasi,
+                komentarProduk,
+                komentarToko
+        );
+        String msg = (ratingProduk != null)
+                ? "Terima kasih! Rating toko dan rating produk untuk pesanan terverifikasi berhasil dikirim."
+                : "Terima kasih! Rating dan ulasan toko untuk pesanan terverifikasi berhasil dikirim.";
+        setFlashSuccess(request.getSession(), msg);
+        response.sendRedirect(request.getContextPath() + "/konsumen/ulasan");
     }
 
     private void handleUpdateProfil(HttpServletRequest request, HttpServletResponse response, User user)

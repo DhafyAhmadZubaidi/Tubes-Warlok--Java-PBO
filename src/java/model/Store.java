@@ -78,13 +78,32 @@ public class Store extends BaseEntity implements JsonSerializable {
 
     public double getAverageRating() {
         if (daftarUlasan == null || daftarUlasan.isEmpty()) {
-            return 4.5;
+            return 0.0;
         }
         int sum = 0;
         for (Ulasan u : daftarUlasan) {
-            sum += u.getRating();
+            sum += u.getRatingToko();
         }
         double avg = (double) sum / daftarUlasan.size();
+        return Math.round(avg * 10.0) / 10.0;
+    }
+
+    public double getAverageProductRating() {
+        if (daftarUlasan == null || daftarUlasan.isEmpty()) {
+            return 0.0;
+        }
+        int sum = 0;
+        int count = 0;
+        for (Ulasan u : daftarUlasan) {
+            if (u.hasRatingProduk()) {
+                sum += u.getRatingProduk();
+                count++;
+            }
+        }
+        if (count == 0) {
+            return 0.0;
+        }
+        double avg = (double) sum / count;
         return Math.round(avg * 10.0) / 10.0;
     }
 
@@ -138,6 +157,7 @@ public class Store extends BaseEntity implements JsonSerializable {
                 + "\"jam_kerja\":" + JsonUtil.quote(getJamKerjaLabel()) + ","
                 + "\"hari_operasional\":" + JsonUtil.quote(jamOperasional.getHariOperasional()) + ","
                 + "\"rate\":" + String.format(Locale.US, "%.1f", getAverageRating()) + ","
+                + "\"product_rate\":" + String.format(Locale.US, "%.1f", getAverageProductRating()) + ","
                 + "\"review_count\":" + daftarUlasan.size() + ","
                 + "\"total_products\":" + daftarProduk.size() + ","
                 + "\"ready_products\":" + countReadyProducts()

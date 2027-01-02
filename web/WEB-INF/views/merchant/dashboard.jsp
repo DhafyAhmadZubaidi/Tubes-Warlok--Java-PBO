@@ -23,10 +23,12 @@
     List<Produk> stokUrgent = (List<Produk>) request.getAttribute("stokUrgent");
     List<Produk> produkValidasi = (List<Produk>) request.getAttribute("produkValidasi");
 
-    Integer skorObj = (Integer) request.getAttribute("skorAkurasi");
-    int skorAkurasi = skorObj != null ? skorObj : 100;
-    Integer votesObj = (Integer) request.getAttribute("totalVotes");
-    int totalVotes = votesObj != null ? votesObj : 0;
+    Double avgTokoObj = (Double) request.getAttribute("avgRatingToko");
+    double avgRatingToko = avgTokoObj != null ? avgTokoObj : 0.0;
+    Double avgProdukObj = (Double) request.getAttribute("avgRatingProduk");
+    double avgRatingProduk = avgProdukObj != null ? avgProdukObj : 0.0;
+    Integer totalUlasanObj = (Integer) request.getAttribute("totalUlasan");
+    int totalUlasan = totalUlasanObj != null ? totalUlasanObj : 0;
 
     double persenTarget = store.getTargetBulanan() > 0
             ? Math.min(100.0, Math.round((omzetSelesai * 10000.0) / store.getTargetBulanan()) / 100.0)
@@ -251,13 +253,13 @@
         </div>
     </section>
 
-    <!-- ================= CARD 4: HISTORI VALIDASI KOMUNITAS (COL-SPAN-7) ================= -->
+    <!-- ================= CARD 4: RATING PRODUK & ULASAN PEMBELI TERVERIFIKASI (COL-SPAN-7) ================= -->
     <section class="card-bubble p-6 lg:col-span-7 flex flex-col justify-between hover:shadow-lg transition-shadow">
         <div>
             <div class="flex items-center justify-between mb-5">
                 <div>
-                    <h3 class="font-extrabold text-[#2C3E50] text-base">Aktivitas Terbaru &amp; Validasi Komunitas</h3>
-                    <p class="text-xs text-slate-400 font-medium">Laporan realtime mahasiswa sekitar kosan &amp; kampus terhadap <%= FormatUtil.esc(store.getNama()) %></p>
+                    <h3 class="font-extrabold text-[#2C3E50] text-base">Rating Produk &amp; Ulasan Pembeli</h3>
+                    <p class="text-xs text-slate-400 font-medium">Penilaian produk terverifikasi dari transaksi selesai di <%= FormatUtil.esc(store.getNama()) %></p>
                 </div>
                 <a href="<%= ctx %>/merchant/ulasan" class="text-xs font-bold text-[#E74C3C] hover:underline flex items-center gap-1">
                     <span>Lihat Semua</span>
@@ -270,45 +272,38 @@
             <div class="space-y-3">
                 <% if (produkValidasi != null && !produkValidasi.isEmpty()) {
                        for (Produk pv : produkValidasi) {
-                           boolean dilaporkanKosong = pv.isDilaporkanKosong();
+                           boolean adaUlasan = pv.getJumlahUlasanProduk() > 0;
+                           boolean ratingRendah = adaUlasan && pv.getRatingProduk() < 3.0;
                 %>
-                    <div class="p-3.5 rounded-2xl <%= dilaporkanKosong ? "bg-[#FDEAEA]/60 hover:bg-[#FDEAEA]/80 border-[#E74C3C]/20" : "bg-slate-50/70 hover:bg-slate-100/70 border-slate-100" %> transition flex items-center justify-between border">
+                    <div class="p-3.5 rounded-2xl <%= ratingRendah ? "bg-[#FDEAEA]/60 hover:bg-[#FDEAEA]/80 border-[#E74C3C]/20" : "bg-slate-50/70 hover:bg-slate-100/70 border-slate-100" %> transition flex items-center justify-between border">
                         <div class="flex items-center gap-3">
-                            <div class="w-10 h-10 rounded-2xl <%= dilaporkanKosong ? "bg-[#FDEAEA] text-[#E74C3C]" : "bg-slate-200 text-[#2C3E50]" %> font-bold flex items-center justify-center shrink-0">
-                                <% if (dilaporkanKosong) { %>
-                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
-                                    </svg>
-                                <% } else { %>
-                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="m20.25 7.5-.625 10.632a2.25 2.25 0 0 1-2.247 2.118H6.622a2.25 2.25 0 0 1-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125Z" />
-                                    </svg>
-                                <% } %>
+                            <div class="w-10 h-10 rounded-2xl <%= adaUlasan ? "bg-amber-100 text-amber-700" : "bg-slate-200 text-[#2C3E50]" %> font-bold flex items-center justify-center shrink-0">
+                                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-5 h-5">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="m20.25 7.5-.625 10.632a2.25 2.25 0 0 1-2.247 2.118H6.622a2.25 2.25 0 0 1-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125Z" />
+                                </svg>
                             </div>
                             <div>
                                 <h4 class="text-sm font-bold text-[#2C3E50]"><%= FormatUtil.esc(pv.getNama()) %></h4>
-                                <p class="text-xs text-slate-500 font-medium"><%= FormatUtil.esc(pv.getKategori()) %> &bull; <%= pv.getVoteSesuai() %> Sesuai / <%= pv.getVoteKosong() %> Kosong</p>
+                                <p class="text-xs text-slate-500 font-medium">
+                                    <%= FormatUtil.esc(pv.getKategori()) %> &bull;
+                                    <%= adaUlasan ? (pv.getJumlahUlasanProduk() + " ulasan pembeli terverifikasi") : "Belum ada ulasan produk" %>
+                                </p>
                             </div>
                         </div>
 
                         <div class="flex items-center gap-4">
-                            <% if (dilaporkanKosong) { %>
-                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[#FDEAEA] text-[#E74C3C]">
-                                    <span class="w-1.5 h-1.5 rounded-full bg-[#E74C3C]"></span>
-                                    <span>Dilaporkan Kosong</span>
-                                </span>
-                                <span class="text-xs md:text-sm font-extrabold text-[#E74C3C] w-24 text-right">
-                                    x<%= pv.getStok() %> Stok
+                            <% if (adaUlasan) { %>
+                                <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold <%= ratingRendah ? "bg-[#FDEAEA] text-[#E74C3C]" : "bg-amber-100 text-amber-800" %>">
+                                    <span>&#9733; <%= String.format(Locale.US, "%.1f", pv.getRatingProduk()) %></span>
                                 </span>
                             <% } else { %>
-                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-[#2C3E50]">
-                                    <span class="w-1.5 h-1.5 rounded-full bg-[#2C3E50]"></span>
-                                    <span>Sesuai</span>
-                                </span>
-                                <span class="text-xs md:text-sm font-extrabold text-[#2C3E50] w-24 text-right">
-                                    x<%= pv.getStok() %> Stok
+                                <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-500">
+                                    <span>Baru</span>
                                 </span>
                             <% } %>
+                            <span class="text-xs md:text-sm font-extrabold text-[#2C3E50] w-24 text-right">
+                                x<%= pv.getStok() %> Stok
+                            </span>
                         </div>
                     </div>
                 <%     }
@@ -318,9 +313,12 @@
             </div>
         </div>
 
-        <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-            <span>Diverifikasi melalui <%= totalVotes %> voting mahasiswa sekitar kampus</span>
-            <span class="font-semibold text-[#2C3E50]">Skor Akurasi Warung: <%= skorAkurasi %>%</span>
+        <div class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+            <span>Berdasarkan <b><%= totalUlasan %> ulasan</b> pembeli terverifikasi</span>
+            <div class="flex items-center gap-3 font-semibold text-[#2C3E50]">
+                <span>Rating Toko: <b class="text-amber-600">&#9733; <%= avgRatingToko > 0 ? String.format(Locale.US, "%.1f", avgRatingToko) : "-" %></b></span>
+                <span>Rating Produk: <b class="text-amber-600">&#9733; <%= avgRatingProduk > 0 ? String.format(Locale.US, "%.1f", avgRatingProduk) : "-" %></b></span>
+            </div>
         </div>
     </section>
 

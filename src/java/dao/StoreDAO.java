@@ -157,21 +157,25 @@ public class StoreDAO implements CrudRepository<Store> {
             }
 
             if (!storeMap.isEmpty()) {
-                // Hidrasi Aggregation: Produk milik setiap Store
-                String sqlProd = "SELECT * FROM products ORDER BY id DESC";
+                // Hidrasi Aggregation: Produk milik setiap Store beserta rata-rata Rating Produknya
+                String sqlProd = "SELECT p.*, COALESCE(rs.avg_rating_produk, 0) AS avg_rating_produk, COALESCE(rs.cnt_ulasan, 0) AS cnt_ulasan "
+                        + "FROM products p "
+                        + "LEFT JOIN (SELECT product_id, AVG(rating_produk) AS avg_rating_produk, COUNT(rating_produk) AS cnt_ulasan "
+                        + "FROM reviews WHERE rating_produk IS NOT NULL GROUP BY product_id) rs ON rs.product_id = p.id "
+                        + "ORDER BY p.id DESC";
                 try (PreparedStatement ps = con.prepareStatement(sqlProd);
                      ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
                         Store parent = storeMap.get(rs.getInt("store_id"));
                         if (parent != null) {
-                            Produk p = ProdukDAO.mapProdukRow(rs);
+                            Produk p = ProdukDAO.mapProdukRow(rs, true);
                             p.setStore(parent);
                             parent.getDaftarProduk().add(p);
                         }
                     }
                 }
 
-                // Hidrasi Aggregation: Ulasan milik setiap Store
+                // Hidrasi Aggregation: Ulasan milik setiap Store (Rating Toko & Rating Produk terpisah)
                 String sqlRev = "SELECT * FROM reviews ORDER BY id DESC";
                 try (PreparedStatement ps = con.prepareStatement(sqlRev);
                      ResultSet rs = ps.executeQuery()) {
@@ -180,10 +184,15 @@ public class StoreDAO implements CrudRepository<Store> {
                         if (parent != null) {
                             Ulasan u = new Ulasan();
                             u.setId(rs.getInt("id"));
+                            u.setReservationId(rs.getInt("reservation_id"));
                             u.setUserId(rs.getInt("user_id"));
                             u.setStoreId(rs.getInt("store_id"));
-                            u.setRating(rs.getInt("rating"));
+                            u.setProductId(rs.getInt("product_id"));
+                            u.setRatingToko(rs.getInt("rating_toko"));
+                            Object rpObj = rs.getObject("rating_produk");
+                            u.setRatingProduk(rpObj != null ? ((Number) rpObj).intValue() : null);
                             u.setStatusAkurasi(rs.getString("status_akurasi"));
+                            u.setKomentarProduk(rs.getString("komentar_produk"));
                             u.setKomentar(rs.getString("komentar"));
                             u.setBalasanMerchant(rs.getString("balasan_merchant"));
                             u.setStore(parent);

@@ -89,11 +89,27 @@ public class MerchantServlet extends BaseWarlokServlet {
 
         List<Produk> stokUrgent = service.getProdukDAO().findUrgentByStoreId(store.getId());
         List<Produk> produkValidasi = service.getProdukDAO().findRecentByStoreId(store.getId(), 4);
-        List<Ulasan> ulasanTerbaru = service.getUlasanDAO().findFiltered(store.getId(), 3);
+        List<Ulasan> semuaUlasan = service.getUlasanDAO().findFiltered(store.getId(), 0);
+        List<Ulasan> ulasanTerbaru = semuaUlasan.size() > 3 ? semuaUlasan.subList(0, 3) : semuaUlasan;
 
-        int[] votes = service.getProdukDAO().getVoteSummaryByStore(store.getId());
-        int totalVotes = votes[0] + votes[1];
-        int skorAkurasi = totalVotes > 0 ? (int) Math.round((votes[0] * 100.0) / totalVotes) : 100;
+        double avgRatingToko = 0.0;
+        double avgRatingProduk = 0.0;
+        if (!semuaUlasan.isEmpty()) {
+            int sumToko = 0;
+            int sumProduk = 0;
+            int countProduk = 0;
+            for (Ulasan u : semuaUlasan) {
+                sumToko += u.getRatingToko();
+                if (u.hasRatingProduk()) {
+                    sumProduk += u.getRatingProduk();
+                    countProduk++;
+                }
+            }
+            avgRatingToko = Math.round(((double) sumToko / semuaUlasan.size()) * 10.0) / 10.0;
+            if (countProduk > 0) {
+                avgRatingProduk = Math.round(((double) sumProduk / countProduk) * 10.0) / 10.0;
+            }
+        }
 
         request.setAttribute("store", store);
         request.setAttribute("omzetSelesai", omzetSelesai);
@@ -103,8 +119,9 @@ public class MerchantServlet extends BaseWarlokServlet {
         request.setAttribute("stokUrgent", stokUrgent);
         request.setAttribute("produkValidasi", produkValidasi);
         request.setAttribute("ulasanTerbaru", ulasanTerbaru);
-        request.setAttribute("skorAkurasi", skorAkurasi);
-        request.setAttribute("totalVotes", totalVotes);
+        request.setAttribute("avgRatingToko", avgRatingToko);
+        request.setAttribute("avgRatingProduk", avgRatingProduk);
+        request.setAttribute("totalUlasan", semuaUlasan.size());
         forwardView(request, response, "merchant/dashboard.jsp", "merchant.dashboard");
     }
 
@@ -136,25 +153,36 @@ public class MerchantServlet extends BaseWarlokServlet {
     private void showUlasan(HttpServletRequest request, HttpServletResponse response, Store store)
             throws ServletException, IOException {
         List<Ulasan> reviews = service.getUlasanDAO().findFiltered(store.getId(), 0);
-        List<Produk> products = service.getProdukDAO().findByStoreOrderByVoteKosong(store.getId());
+        List<Produk> products = service.getProdukDAO().findByStoreOrderByRating(store.getId());
 
-        double avgRating = 0.0;
+        double avgRatingToko = 0.0;
+        double avgRatingProduk = 0.0;
         int laporanTidakAkurat = 0;
         if (!reviews.isEmpty()) {
-            int sum = 0;
+            int sumToko = 0;
+            int sumProduk = 0;
+            int countProduk = 0;
             for (Ulasan r : reviews) {
-                sum += r.getRating();
+                sumToko += r.getRatingToko();
+                if (r.hasRatingProduk()) {
+                    sumProduk += r.getRatingProduk();
+                    countProduk++;
+                }
                 if (!r.isAkuratSesuai()) {
                     laporanTidakAkurat++;
                 }
             }
-            avgRating = Math.round(((double) sum / reviews.size()) * 10.0) / 10.0;
+            avgRatingToko = Math.round(((double) sumToko / reviews.size()) * 10.0) / 10.0;
+            if (countProduk > 0) {
+                avgRatingProduk = Math.round(((double) sumProduk / countProduk) * 10.0) / 10.0;
+            }
         }
 
         request.setAttribute("store", store);
         request.setAttribute("reviews", reviews);
         request.setAttribute("products", products);
-        request.setAttribute("avgRating", avgRating);
+        request.setAttribute("avgRatingToko", avgRatingToko);
+        request.setAttribute("avgRatingProduk", avgRatingProduk);
         request.setAttribute("laporanTidakAkurat", laporanTidakAkurat);
         forwardView(request, response, "merchant/ulasan.jsp", "merchant.ulasan");
     }

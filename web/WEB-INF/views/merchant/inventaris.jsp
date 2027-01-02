@@ -291,7 +291,12 @@
                             <td class="py-3.5 px-2 font-mono font-semibold"><%= FormatUtil.esc(p.getSku()) %></td>
                             <td class="py-3.5 px-2">
                                 <p class="font-bold text-[#2C3E50]"><%= FormatUtil.esc(p.getNama()) %></p>
-                                <p class="text-[11px] text-gray-400"><%= FormatUtil.esc(p.getKategori()) %> &bull; <%= FormatUtil.esc(p.getSatuan()) %></p>
+                                <p class="text-[11px] text-gray-400">
+                                    <%= FormatUtil.esc(p.getKategori()) %> &bull; <%= FormatUtil.esc(p.getSatuan()) %>
+                                    <% if (p.getJumlahUlasanProduk() > 0) { %>
+                                        &bull; <span class="text-amber-600 font-bold">&#9733; <%= String.format(Locale.US, "%.1f", p.getRatingProduk()) %> (<%= p.getJumlahUlasanProduk() %>)</span>
+                                    <% } %>
+                                </p>
                             </td>
                             <td class="py-3.5 px-2 font-bold">Rp <%= FormatUtil.rupiahNumber(p.getHarga()) %></td>
                             <td class="py-3.5 px-2 font-bold <%= p.getStok() == 0 ? "text-gray-400" : (p.isPerluRestock() ? "text-[#E74C3C]" : "text-[#2C3E50]") %>">

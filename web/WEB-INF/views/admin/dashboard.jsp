@@ -176,20 +176,30 @@
         </div>
 
         <div class="space-y-3 text-xs">
-            <% if (ulasanLaporan != null) {
+            <% if (ulasanLaporan != null && !ulasanLaporan.isEmpty()) {
                    for (Ulasan ul : ulasanLaporan) { %>
-                <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 space-y-1">
-                    <div class="flex items-center justify-between font-bold">
+                <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 space-y-1.5">
+                    <div class="flex flex-wrap items-center justify-between gap-1.5 font-bold">
                         <span class="text-[#2C3E50]"><%= ul.getStore() != null ? FormatUtil.esc(ul.getStore().getNama()) : "-" %></span>
-                        <span class="text-amber-600">Rating <%= ul.getRating() %>.0 / 5.0</span>
+                        <div class="flex items-center gap-1.5 text-[11px]">
+                            <% if (ul.hasRatingProduk()) { %>
+                                <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Produk &#9733; <%= ul.getRatingProduk() %>.0</span>
+                            <% } %>
+                            <span class="px-2 py-0.5 rounded-full bg-slate-200 text-[#2C3E50]">Toko &#9733; <%= ul.getRatingToko() %>.0</span>
+                        </div>
                     </div>
+                    <% if ((ul.hasRatingProduk() || ul.hasKomentarProduk()) && ul.getProduct() != null) { %>
+                        <p class="text-[11px] font-bold text-[#E74C3C]">Produk: <%= FormatUtil.esc(ul.getProduct().getNama()) %></p>
+                    <% } %>
                     <p class="text-[11px] font-semibold <%= ul.isAkuratSesuai() ? "text-emerald-700" : "text-[#E74C3C]" %>">
                         <%= FormatUtil.esc(ul.getStatusAkurasi()) %>
                     </p>
                     <p class="text-gray-600">"<%= FormatUtil.esc(ul.getKomentar()) %>"</p>
                 </div>
             <%     }
-               } %>
+               } else { %>
+                <p class="text-gray-500 text-center py-4">Belum ada ulasan pembeli masuk.</p>
+            <% } %>
         </div>
     </section>
 

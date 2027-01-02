@@ -5,8 +5,11 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.sql.Types;
 import java.util.ArrayList;
 import java.util.List;
+import model.Produk;
+import model.Reservasi;
 import model.Store;
 import model.Ulasan;
 import model.User;
@@ -14,22 +17,34 @@ import model.UserFactory;
 
 /**
  * Data Access Object untuk tabel reviews pada database PBO_warlok.
+ * Menyimpan & mengambil ulasan pembeli terverifikasi dengan Rating Toko dan Rating Produk terpisah.
  */
 public class UlasanDAO implements CrudRepository<Ulasan> {
 
     private static final String SELECT_FULL
-            = "SELECT r.*, u.name AS u_name, u.username AS u_username, s.nama_toko, s.alamat_koordinat "
+            = "SELECT r.*, "
+            + "u.name AS u_name, u.username AS u_username, "
+            + "s.nama_toko, s.alamat_koordinat, "
+            + "p.nama_produk, p.sku AS p_sku, p.satuan AS p_satuan, p.gambar AS p_gambar, "
+            + "res.kode_reservasi, res.jumlah AS res_jumlah "
             + "FROM reviews r "
             + "LEFT JOIN users u ON u.id = r.user_id "
-            + "LEFT JOIN stores s ON s.id = r.store_id ";
+            + "LEFT JOIN stores s ON s.id = r.store_id "
+            + "LEFT JOIN products p ON p.id = r.product_id "
+            + "LEFT JOIN reservations res ON res.id = r.reservation_id ";
 
     private Ulasan mapRow(ResultSet rs) throws SQLException {
         Ulasan rev = new Ulasan();
         rev.setId(rs.getInt("id"));
+        rev.setReservationId(rs.getInt("reservation_id"));
         rev.setUserId(rs.getInt("user_id"));
         rev.setStoreId(rs.getInt("store_id"));
-        rev.setRating(rs.getInt("rating"));
+        rev.setProductId(rs.getInt("product_id"));
+        rev.setRatingToko(rs.getInt("rating_toko"));
+        Object rpObj = rs.getObject("rating_produk");
+        rev.setRatingProduk(rpObj != null ? ((Number) rpObj).intValue() : null);
         rev.setStatusAkurasi(rs.getString("status_akurasi"));
+        rev.setKomentarProduk(rs.getString("komentar_produk"));
         rev.setKomentar(rs.getString("komentar"));
         rev.setBalasanMerchant(rs.getString("balasan_merchant"));
         rev.setDibalasPada(rs.getTimestamp("dibalas_pada"));
@@ -44,6 +59,22 @@ public class UlasanDAO implements CrudRepository<Ulasan> {
 
         Store st = new Store(rev.getStoreId(), 0, rs.getString("nama_toko"), rs.getString("alamat_koordinat"));
         rev.setStore(st);
+
+        Produk pr = new Produk();
+        pr.setId(rev.getProductId());
+        pr.setStoreId(rev.getStoreId());
+        pr.setNama(rs.getString("nama_produk"));
+        pr.setSku(rs.getString("p_sku"));
+        pr.setSatuan(rs.getString("p_satuan"));
+        pr.setGambar(rs.getString("p_gambar"));
+        rev.setProduct(pr);
+
+        Reservasi res = new Reservasi();
+        res.setId(rev.getReservationId());
+        res.setKodeReservasi(rs.getString("kode_reservasi"));
+        res.setJumlah(rs.getInt("res_jumlah"));
+        rev.setReservasi(res);
+
         return rev;
     }
 
@@ -62,6 +93,10 @@ public class UlasanDAO implements CrudRepository<Ulasan> {
             e.printStackTrace();
         }
         return null;
+    }
+
+    public boolean existsByReservationId(int reservationId) {
+        return JDBC.executeScalarInt("SELECT COUNT(*) FROM reviews WHERE reservation_id = ?", reservationId) > 0;
     }
 
     @Override
@@ -102,14 +137,27 @@ public class UlasanDAO implements CrudRepository<Ulasan> {
 
     @Override
     public int insert(Ulasan u) throws SQLException {
-        String sql = "INSERT INTO reviews (user_id, store_id, rating, status_akurasi, komentar) VALUES (?, ?, ?, ?, ?)";
+        String sql = "INSERT INTO reviews (reservation_id, user_id, store_id, product_id, rating_toko, rating_produk, "
+                + "status_akurasi, komentar_produk, komentar) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)";
         try (JDBC db = new JDBC();
              PreparedStatement ps = db.getConnection().prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
-            ps.setInt(1, u.getUserId());
-            ps.setInt(2, u.getStoreId());
-            ps.setInt(3, u.getRating());
-            ps.setString(4, u.getStatusAkurasi());
-            ps.setString(5, u.getKomentar());
+            ps.setInt(1, u.getReservationId());
+            ps.setInt(2, u.getUserId());
+            ps.setInt(3, u.getStoreId());
+            ps.setInt(4, u.getProductId());
+            ps.setInt(5, u.getRatingToko());
+            if (u.hasRatingProduk()) {
+                ps.setInt(6, u.getRatingProduk());
+            } else {
+                ps.setNull(6, Types.INTEGER);
+            }
+            ps.setString(7, u.getStatusAkurasi());
+            if (u.hasKomentarProduk()) {
+                ps.setString(8, u.getKomentarProduk().trim());
+            } else {
+                ps.setNull(8, Types.VARCHAR);
+            }
+            ps.setString(9, u.getKomentar());
             ps.executeUpdate();
             try (ResultSet keys = ps.getGeneratedKeys()) {
                 if (keys.next()) {

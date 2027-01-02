@@ -28,13 +28,15 @@ import model.UserFactory;
 public class ReservasiDAO implements CrudRepository<Reservasi> {
 
     private static final String SELECT_FULL
-            = "SELECT r.*, p.nama_produk, p.sku, p.satuan, p.harga AS p_harga, p.stok AS p_stok, "
+            = "SELECT r.*, p.nama_produk, p.sku, p.satuan, p.harga AS p_harga, p.stok AS p_stok, p.gambar AS p_gambar, "
             + "s.nama_toko, s.alamat_koordinat, s.jam_buka, s.jam_tutup, s.is_buka, "
-            + "u.name AS u_name, u.username AS u_username, u.email AS u_email, u.alamat AS u_alamat "
+            + "u.name AS u_name, u.username AS u_username, u.email AS u_email, u.alamat AS u_alamat, "
+            + "COALESCE(rv.id, 0) AS review_id "
             + "FROM reservations r "
             + "LEFT JOIN products p ON p.id = r.product_id "
             + "LEFT JOIN stores s ON s.id = r.store_id "
-            + "LEFT JOIN users u ON u.id = r.user_id ";
+            + "LEFT JOIN users u ON u.id = r.user_id "
+            + "LEFT JOIN reviews rv ON rv.reservation_id = r.id ";
 
     private Reservasi mapRow(ResultSet rs) throws SQLException {
         Reservasi r = new Reservasi();
@@ -49,6 +51,7 @@ public class ReservasiDAO implements CrudRepository<Reservasi> {
         r.setMetodeBayar(rs.getString("metode_bayar"));
         r.setStatus(rs.getString("status"));
         r.setBatasAmbil(rs.getTimestamp("batas_ambil"));
+        r.setSudahDiulas(rs.getInt("review_id") > 0);
         r.setCreatedAt(rs.getTimestamp("created_at"));
         r.setUpdatedAt(rs.getTimestamp("updated_at"));
 
@@ -59,6 +62,7 @@ public class ReservasiDAO implements CrudRepository<Reservasi> {
         p.setSatuan(rs.getString("satuan"));
         p.setHarga(rs.getInt("p_harga"));
         p.setStok(rs.getInt("p_stok"));
+        p.setGambar(rs.getString("p_gambar"));
         r.setProduct(p);
 
         Store st = new Store(r.getStoreId(), 0, rs.getString("nama_toko"), rs.getString("alamat_koordinat"));
@@ -134,6 +138,27 @@ public class ReservasiDAO implements CrudRepository<Reservasi> {
     public List<Reservasi> findActiveByUserId(int userId) {
         List<Reservasi> list = new ArrayList<>();
         String sql = SELECT_FULL + "WHERE r.user_id = ? AND r.status IN ('pending', 'ready') ORDER BY r.id DESC";
+        try (JDBC db = new JDBC();
+             PreparedStatement ps = db.getConnection().prepareStatement(sql)) {
+            ps.setInt(1, userId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    list.add(mapRow(rs));
+                }
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return list;
+    }
+
+    /**
+     * Mengambil transaksi reservasi milik konsumen yang sudah SELESAI (completed)
+     * dan BELUM pernah diulas (untuk tombol & form Beri Ulasan Pembeli Terverifikasi).
+     */
+    public List<Reservasi> findUnreviewedCompletedByUser(int userId) {
+        List<Reservasi> list = new ArrayList<>();
+        String sql = SELECT_FULL + "WHERE r.user_id = ? AND r.status = 'completed' AND rv.id IS NULL ORDER BY r.updated_at DESC, r.id DESC";
         try (JDBC db = new JDBC();
              PreparedStatement ps = db.getConnection().prepareStatement(sql)) {
             ps.setInt(1, userId);
