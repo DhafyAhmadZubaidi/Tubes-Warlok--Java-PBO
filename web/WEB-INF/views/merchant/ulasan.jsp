@@ -83,8 +83,9 @@
                         <span class="text-gray-400"><%= rev.getWaktuRelatif() %></span>
                     </div>
 
-                    <!-- Pemisahan Rating Toko & Rating Produk (Opsional) -->
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                    <% boolean adaUlasanProduk = rev.hasRatingProduk() || rev.hasKomentarProduk(); %>
+                    <!-- Rating Toko (selalu tampil) & Rating Produk (hanya tampil jika diisi konsumen) -->
+                    <div class="grid grid-cols-1 <%= adaUlasanProduk ? "md:grid-cols-2" : "" %> gap-2.5">
                         <div class="p-3 bg-white rounded-xl border border-gray-200 space-y-1">
                             <div class="flex items-center justify-between">
                                 <span class="text-[10px] font-extrabold uppercase text-[#2C3E50]">Rating Toko</span>
@@ -96,29 +97,25 @@
                             <p class="text-gray-600 leading-relaxed">"<%= FormatUtil.esc(rev.getKomentar()) %>"</p>
                         </div>
 
-                        <div class="p-3 bg-white rounded-xl border <%= rev.hasRatingProduk() ? "border-amber-200/80" : "border-gray-200" %> space-y-1">
-                            <div class="flex items-center justify-between">
-                                <span class="text-[10px] font-extrabold uppercase <%= rev.hasRatingProduk() ? "text-amber-700" : "text-slate-400" %>">Rating Produk</span>
-                                <% if (rev.hasRatingProduk()) { %>
-                                    <span class="font-extrabold text-amber-600">&#9733; <%= rev.getRatingProduk() %>.0 / 5.0</span>
-                                <% } else { %>
-                                    <span class="text-[10px] font-semibold text-slate-400">Tidak Diisi (Opsional)</span>
+                        <% if (adaUlasanProduk) { %>
+                            <div class="p-3 bg-white rounded-xl border border-amber-200/80 space-y-1">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-[10px] font-extrabold uppercase text-amber-700">Rating Produk</span>
+                                    <% if (rev.hasRatingProduk()) { %>
+                                        <span class="font-extrabold text-amber-600">&#9733; <%= rev.getRatingProduk() %>.0 / 5.0</span>
+                                    <% } %>
+                                </div>
+                                <p class="font-bold text-[#2C3E50]">
+                                    <%= rev.getProduct() != null ? FormatUtil.esc(rev.getProduct().getNama()) : "Produk Terbeli" %>
+                                    <% if (rev.getReservasi() != null && rev.getReservasi().getJumlah() > 0) { %>
+                                        <span class="text-gray-400 font-normal">(x<%= rev.getReservasi().getJumlah() %>)</span>
+                                    <% } %>
+                                </p>
+                                <% if (rev.hasKomentarProduk()) { %>
+                                    <p class="text-gray-600 leading-relaxed">"<%= FormatUtil.esc(rev.getKomentarProduk()) %>"</p>
                                 <% } %>
                             </div>
-                            <p class="font-bold text-[#2C3E50]">
-                                <%= rev.getProduct() != null ? FormatUtil.esc(rev.getProduct().getNama()) : "Produk Terbeli" %>
-                                <% if (rev.getReservasi() != null && rev.getReservasi().getJumlah() > 0) { %>
-                                    <span class="text-gray-400 font-normal">(x<%= rev.getReservasi().getJumlah() %>)</span>
-                                <% } %>
-                            </p>
-                            <% if (rev.hasKomentarProduk()) { %>
-                                <p class="text-gray-600 leading-relaxed">"<%= FormatUtil.esc(rev.getKomentarProduk()) %>"</p>
-                            <% } else if (rev.hasRatingProduk()) { %>
-                                <p class="text-gray-400 italic">Tanpa komentar tambahan untuk produk.</p>
-                            <% } else { %>
-                                <p class="text-gray-400 italic">Konsumen tidak mengisi rating produk.</p>
-                            <% } %>
-                        </div>
+                        <% } %>
                     </div>
 
                     <% if (sudahDibalas) { %>

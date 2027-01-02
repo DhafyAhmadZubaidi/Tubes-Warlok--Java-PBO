@@ -146,8 +146,9 @@
                             <span class="text-[11px] text-gray-400 font-medium"><%= rev.getWaktuRelatif() %></span>
                         </div>
 
-                        <!-- Dua Kotak Terpisah: Rating Toko & Rating Produk (Opsional) -->
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <% boolean adaUlasanProduk = rev.hasRatingProduk() || rev.hasKomentarProduk(); %>
+                        <!-- Rating Toko (selalu tampil) & Rating Produk (hanya tampil jika diisi konsumen) -->
+                        <div class="grid grid-cols-1 <%= adaUlasanProduk ? "md:grid-cols-2" : "" %> gap-3">
                             <!-- Kotak Rating Toko -->
                             <div class="p-3.5 bg-white rounded-xl border border-slate-200 space-y-1.5">
                                 <div class="flex items-center justify-between gap-2">
@@ -168,37 +169,33 @@
                                 <p class="text-gray-600 leading-relaxed">"<%= FormatUtil.esc(rev.getKomentar()) %>"</p>
                             </div>
 
-                            <!-- Kotak Rating Produk (Opsional) -->
-                            <div class="p-3.5 bg-white rounded-xl border <%= rev.hasRatingProduk() ? "border-amber-200/80" : "border-slate-200" %> space-y-1.5">
-                                <div class="flex items-center justify-between gap-2">
-                                    <span class="text-[10px] font-extrabold uppercase tracking-wider <%= rev.hasRatingProduk() ? "text-amber-700" : "text-slate-400" %>">Rating Produk</span>
-                                    <% if (rev.hasRatingProduk()) { %>
-                                        <div class="flex items-center gap-0.5 text-amber-500">
-                                            <% for (int i = 1; i <= 5; i++) { %>
-                                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="<%= i <= rev.getRatingProduk() ? "currentColor" : "none" %>" stroke="currentColor" stroke-width="1.8" class="w-3.5 h-3.5">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M11.48 3.499a.562.562 0 0 1 1.04 0l2.125 5.111a.563.563 0 0 0 .475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 0 0-.182.557l1.285 5.385a.562.562 0 0 1-.84.61l-4.725-2.885a.562.562 0 0 0-.586 0L6.982 20.54a.562.562 0 0 1-.84-.61l1.285-5.386a.562.562 0 0 0-.182-.557l-4.204-3.602a.562.562 0 0 1 .321-.988l5.518-.442a.563.563 0 0 0 .475-.345L11.48 3.5Z" />
-                                                </svg>
-                                            <% } %>
-                                            <span class="ml-1 font-extrabold text-[#2C3E50]"><%= rev.getRatingProduk() %>.0</span>
-                                        </div>
-                                    <% } else { %>
-                                        <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-500 font-semibold text-[10px]">Tidak Diisi (Opsional)</span>
+                            <% if (adaUlasanProduk) { %>
+                                <!-- Kotak Rating Produk (hanya tampil jika konsumen mengisi rating/ulasan produk) -->
+                                <div class="p-3.5 bg-white rounded-xl border border-amber-200/80 space-y-1.5">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-700">Rating Produk</span>
+                                        <% if (rev.hasRatingProduk()) { %>
+                                            <div class="flex items-center gap-0.5 text-amber-500">
+                                                <% for (int i = 1; i <= 5; i++) { %>
+                                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="<%= i <= rev.getRatingProduk() ? "currentColor" : "none" %>" stroke="currentColor" stroke-width="1.8" class="w-3.5 h-3.5">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M11.48 3.499a.562.562 0 0 1 1.04 0l2.125 5.111a.563.563 0 0 0 .475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 0 0-.182.557l1.285 5.385a.562.562 0 0 1-.84.61l-4.725-2.885a.562.562 0 0 0-.586 0L6.982 20.54a.562.562 0 0 1-.84-.61l1.285-5.386a.562.562 0 0 0-.182-.557l-4.204-3.602a.562.562 0 0 1 .321-.988l5.518-.442a.563.563 0 0 0 .475-.345L11.48 3.5Z" />
+                                                    </svg>
+                                                <% } %>
+                                                <span class="ml-1 font-extrabold text-[#2C3E50]"><%= rev.getRatingProduk() %>.0</span>
+                                            </div>
+                                        <% } %>
+                                    </div>
+                                    <p class="font-extrabold text-[#2C3E50]">
+                                        <%= rev.getProduct() != null ? FormatUtil.esc(rev.getProduct().getNama()) : "Produk Terbeli" %>
+                                        <% if (rev.getReservasi() != null && rev.getReservasi().getJumlah() > 0) { %>
+                                            <span class="font-normal text-gray-400">(x<%= rev.getReservasi().getJumlah() %>)</span>
+                                        <% } %>
+                                    </p>
+                                    <% if (rev.hasKomentarProduk()) { %>
+                                        <p class="text-gray-600 leading-relaxed">"<%= FormatUtil.esc(rev.getKomentarProduk()) %>"</p>
                                     <% } %>
                                 </div>
-                                <p class="font-extrabold text-[#2C3E50]">
-                                    <%= rev.getProduct() != null ? FormatUtil.esc(rev.getProduct().getNama()) : "Produk Terbeli" %>
-                                    <% if (rev.getReservasi() != null && rev.getReservasi().getJumlah() > 0) { %>
-                                        <span class="font-normal text-gray-400">(x<%= rev.getReservasi().getJumlah() %>)</span>
-                                    <% } %>
-                                </p>
-                                <% if (rev.hasKomentarProduk()) { %>
-                                    <p class="text-gray-600 leading-relaxed">"<%= FormatUtil.esc(rev.getKomentarProduk()) %>"</p>
-                                <% } else if (rev.hasRatingProduk()) { %>
-                                    <p class="text-gray-400 italic">Pembeli memberi rating produk tanpa komentar tambahan.</p>
-                                <% } else { %>
-                                    <p class="text-gray-400 italic">Pembeli hanya memberikan ulasan untuk toko.</p>
-                                <% } %>
-                            </div>
+                            <% } %>
                         </div>
 
                         <% if (rev.getBalasanMerchant() != null && !rev.getBalasanMerchant().isEmpty()) { %>

@@ -188,7 +188,7 @@
                             <span class="px-2 py-0.5 rounded-full bg-slate-200 text-[#2C3E50]">Toko &#9733; <%= ul.getRatingToko() %>.0</span>
                         </div>
                     </div>
-                    <% if (ul.getProduct() != null) { %>
+                    <% if ((ul.hasRatingProduk() || ul.hasKomentarProduk()) && ul.getProduct() != null) { %>
                         <p class="text-[11px] font-bold text-[#E74C3C]">Produk: <%= FormatUtil.esc(ul.getProduct().getNama()) %></p>
                     <% } %>
                     <p class="text-[11px] font-semibold <%= ul.isAkuratSesuai() ? "text-emerald-700" : "text-[#E74C3C]" %>">

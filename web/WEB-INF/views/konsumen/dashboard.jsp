@@ -247,7 +247,7 @@
                                 <span class="px-2 py-0.5 rounded-full bg-slate-200 text-[#2C3E50] font-bold">Toko &#9733; <%= rev.getRatingToko() %>.0</span>
                             </div>
                         </div>
-                        <% if (rev.getProduct() != null) { %>
+                        <% if ((rev.hasRatingProduk() || rev.hasKomentarProduk()) && rev.getProduct() != null) { %>
                             <p class="text-[11px] font-bold text-[#E74C3C]">Produk: <%= FormatUtil.esc(rev.getProduct().getNama()) %></p>
                         <% } %>
                         <p class="text-gray-600 line-clamp-2">"<%= FormatUtil.esc(rev.getKomentar()) %>"</p>
