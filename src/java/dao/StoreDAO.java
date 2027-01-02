@@ -16,6 +16,7 @@ import model.Store;
 import model.Ulasan;
 import model.User;
 import model.UserFactory;
+import util.GeocoderUtil;
 
 /**
  * Data Access Object untuk tabel stores pada database PBO_warlok.
@@ -88,6 +89,11 @@ public class StoreDAO implements CrudRepository<Store> {
     }
 
     public Store findOrCreateForUser(User user, String preferredStoreName, String jamBuka, String jamTutup) throws SQLException {
+        return findOrCreateForUser(user, preferredStoreName, jamBuka, jamTutup, "Senin - Minggu", null, null);
+    }
+
+    public Store findOrCreateForUser(User user, String preferredStoreName, String jamBuka, String jamTutup,
+                                     String hariOperasional, Double customLat, Double customLng) throws SQLException {
         Store existing = findByUserId(user.getId());
         if (existing != null) {
             if (preferredStoreName != null && !preferredStoreName.trim().isEmpty()) {
@@ -96,6 +102,15 @@ public class StoreDAO implements CrudRepository<Store> {
                         ? user.getAlamat() : existing.getAlamatKoordinat());
                 existing.setNomorLegalitas(user.getNoIdentitas() != null && !user.getNoIdentitas().isEmpty()
                         ? user.getNoIdentitas() : existing.getNomorLegalitas());
+                if (hariOperasional != null && !hariOperasional.trim().isEmpty()) {
+                    existing.setHariOperasional(hariOperasional.trim());
+                }
+                if (customLat != null && customLng != null
+                        && customLat >= -90.0 && customLat <= 90.0 && customLng >= -180.0 && customLng <= 180.0) {
+                    existing.setLatitude(customLat);
+                    existing.setLongitude(customLng);
+                    existing.hitungJarakMeter();
+                }
                 update(existing);
             }
             return existing;
@@ -105,13 +120,26 @@ public class StoreDAO implements CrudRepository<Store> {
         baru.setUserId(user.getId());
         baru.setNama((preferredStoreName != null && !preferredStoreName.trim().isEmpty())
                 ? preferredStoreName.trim() : ("Warung " + user.getNama()));
-        baru.setAlamatKoordinat((user.getAlamat() != null && !user.getAlamat().trim().isEmpty())
-                ? user.getAlamat().trim() : "Sekitar Kampus Telkom University Bojongsoang");
+        String alamatToko = (user.getAlamat() != null && !user.getAlamat().trim().isEmpty())
+                ? user.getAlamat().trim() : "Sekitar Kampus Telkom University Bojongsoang";
+        baru.setAlamatKoordinat(alamatToko);
 
-        double latOffset = ThreadLocalRandom.current().nextInt(-35, 36) / 10000.0;
-        double lngOffset = ThreadLocalRandom.current().nextInt(-35, 36) / 10000.0;
-        baru.setLatitude(-6.9733 + latOffset);
-        baru.setLongitude(107.6305 + lngOffset);
+        if (customLat != null && customLng != null
+                && customLat >= -90.0 && customLat <= 90.0 && customLng >= -180.0 && customLng <= 180.0) {
+            baru.setLatitude(customLat);
+            baru.setLongitude(customLng);
+        } else {
+            GeocoderUtil.GeocodeResult geocoded = GeocoderUtil.geocodeFirst(alamatToko);
+            if (geocoded != null) {
+                baru.setLatitude(geocoded.getLat());
+                baru.setLongitude(geocoded.getLng());
+            } else {
+                double latOffset = ThreadLocalRandom.current().nextInt(-35, 36) / 10000.0;
+                double lngOffset = ThreadLocalRandom.current().nextInt(-35, 36) / 10000.0;
+                baru.setLatitude(-6.9733 + latOffset);
+                baru.setLongitude(107.6305 + lngOffset);
+            }
+        }
         baru.setNomorLegalitas((user.getNoIdentitas() != null && !user.getNoIdentitas().trim().isEmpty())
                 ? user.getNoIdentitas().trim() : "NIB-TERDAFTAR");
         baru.hitungJarakMeter();
@@ -119,7 +147,8 @@ public class StoreDAO implements CrudRepository<Store> {
         baru.setBuka(true);
         baru.setJamBuka((jamBuka != null && !jamBuka.trim().isEmpty()) ? jamBuka.trim() : "07:00");
         baru.setJamTutup((jamTutup != null && !jamTutup.trim().isEmpty()) ? jamTutup.trim() : "22:00");
-        baru.setHariOperasional("Senin - Minggu");
+        baru.setHariOperasional((hariOperasional != null && !hariOperasional.trim().isEmpty())
+                ? hariOperasional.trim() : "Senin - Minggu");
         baru.setTargetBulanan(20000000L);
 
         insert(baru);

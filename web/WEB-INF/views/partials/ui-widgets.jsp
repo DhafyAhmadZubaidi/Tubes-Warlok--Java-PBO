@@ -72,7 +72,7 @@
         </div>
         <div class="p-3.5 rounded-xl bg-[#F5F5F5] border border-gray-200 space-y-1">
             <p class="font-extrabold text-[#2C3E50]">Panduan Singkat</p>
-            <p class="text-gray-600">1. Gunakan tombol <b>A- / A / A+ / A++</b> di bagian atas untuk menyesuaikan ukuran teks.</p>
+            <p class="text-gray-600">1. Gunakan pintasan <b>Ctrl + (+)</b> / <b>Ctrl + (-)</b> atau <b>Ctrl + Scroll Mouse Atas/Bawah</b> untuk memperbesar maupun memperkecil ukuran font secara otomatis (<b>Ctrl + 0</b> untuk reset).</p>
             <p class="text-gray-600">2. Anda dapat mengubah peran akun (Konsumen / Merchant) kapan saja melalui menu <b>Profil &amp; Pengaturan Akun</b>.</p>
             <p class="text-gray-600">3. Reservasi barang mengunci stok warung sesuai durasi hold yang Anda pilih saat checkout.</p>
         </div>
@@ -83,5 +83,15 @@
         </div>
     </div>
 </dialog>
+
+<!-- Indikator Ringkas Skala Font (Muncul Sesaat Saat Ctrl + (+)/(-) atau Ctrl + Scroll) -->
+<div id="warlokFontScaleHud"
+     aria-live="polite"
+     class="pointer-events-none fixed bottom-5 right-5 z-50 hidden items-center gap-2 rounded-xl bg-[#2C3E50] px-3.5 py-2 text-xs font-bold text-white shadow-xl border border-white/15 transition-opacity duration-200 opacity-0">
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 text-[#ff8a7e] shrink-0">
+        <path stroke-linecap="round" stroke-linejoin="round" d="m21 21-5.197-5.197m0 0A7.5 7.5 0 1 0 5.196 5.196a7.5 7.5 0 0 0 10.607 10.607ZM10.5 7.5v6m3-3h-6" />
+    </svg>
+    <span id="warlokFontScaleText">Ukuran Font: 100%</span>
+</div>
 
 <script src="<%= request.getContextPath() %>/assets/js/warlok-oop.js"></script>

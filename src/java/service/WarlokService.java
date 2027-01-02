@@ -74,6 +74,15 @@ public class WarlokService {
                                    String password, String passwordConfirm, String alamat,
                                    String noIdentitas, String namaToko, String jamBuka, String jamTutup)
             throws WarlokException, SQLException {
+        return registerNewAccount(role, name, username, email, password, passwordConfirm,
+                alamat, noIdentitas, namaToko, jamBuka, jamTutup, "Senin - Minggu", null, null);
+    }
+
+    public User registerNewAccount(String role, String name, String username, String email,
+                                   String password, String passwordConfirm, String alamat,
+                                   String noIdentitas, String namaToko, String jamBuka, String jamTutup,
+                                   String hariOperasional, Double customLat, Double customLng)
+            throws WarlokException, SQLException {
 
         if (!"konsumen".equalsIgnoreCase(role) && !"merchant".equalsIgnoreCase(role)) {
             throw new ValidasiException("Peran pendaftaran hanya tersedia untuk Konsumen atau Merchant.");
@@ -121,7 +130,9 @@ public class WarlokService {
         userDAO.insert(user);
 
         if (user.isMerchant()) {
-            Store st = storeDAO.findOrCreateForUser(user, namaToko.trim(), jamBuka, jamTutup);
+            Store st = storeDAO.findOrCreateForUser(
+                    user, namaToko.trim(), jamBuka, jamTutup, hariOperasional, customLat, customLng
+            );
             user.setStore(st);
         }
 

@@ -16,6 +16,7 @@ import javax.servlet.http.HttpServletResponse;
 import model.Store;
 import model.Ulasan;
 import model.User;
+import util.PasswordUtil;
 
 /**
  * Controller Servlet khusus role Administrator (/admin/dashboard & /admin/verifikasi).
@@ -39,6 +40,9 @@ public class AdminServlet extends BaseWarlokServlet {
 
         if ("/verifikasi".equals(sub)) {
             showVerifikasi(request, response);
+        } else if ("/profil".equals(sub)) {
+            request.setAttribute("user", admin);
+            forwardView(request, response, "admin/profil.jsp", "admin.profil");
         } else {
             showDashboard(request, response);
         }
@@ -88,6 +92,11 @@ public class AdminServlet extends BaseWarlokServlet {
         }
 
         String sub = getSubPath(request);
+        if ("/profil/update".equals(sub)) {
+            handleUpdateAdminProfil(request, response, admin);
+            return;
+        }
+
         try {
             int targetUserId = parseIntRequired(request.getParameter("user_id"), "ID Pengguna");
             User target = service.getUserDAO().findById(targetUserId);
@@ -134,5 +143,61 @@ public class AdminServlet extends BaseWarlokServlet {
         }
 
         redirectBackOr(request, response, "/admin/verifikasi");
+    }
+
+    private void handleUpdateAdminProfil(HttpServletRequest request, HttpServletResponse response, User admin)
+            throws IOException {
+        try {
+            String name = request.getParameter("name");
+            String email = request.getParameter("email");
+            String currentPassword = request.getParameter("current_password");
+            String passwordBaru = request.getParameter("password_baru");
+            String passwordConfirm = request.getParameter("password_baru_confirmation");
+
+            if (name == null || name.trim().isEmpty() || email == null || !email.trim().contains("@")) {
+                throw new ValidasiException("Nama dan email Administrator wajib diisi dengan benar.");
+            }
+            if (service.getUserDAO().isEmailTaken(email.trim(), admin.getId())) {
+                throw new ValidasiException("Email '" + email.trim() + "' sudah dipakai oleh akun lain.");
+            }
+
+            User freshAdmin = service.getUserDAO().findById(admin.getId());
+            if (freshAdmin == null) {
+                throw new ValidasiException("Data akun Administrator tidak ditemukan.");
+            }
+
+            boolean emailChanged = !email.trim().equalsIgnoreCase(freshAdmin.getEmail());
+            boolean gantiPassword = passwordBaru != null && !passwordBaru.trim().isEmpty();
+
+            if (emailChanged || gantiPassword) {
+                if (currentPassword == null || currentPassword.isEmpty()
+                        || !PasswordUtil.verifyPassword(currentPassword, freshAdmin.getPassword())) {
+                    throw new ValidasiException("Password saat ini wajib diisi dengan benar untuk mengganti email atau password.");
+                }
+            }
+
+            if (gantiPassword) {
+                if (passwordBaru.trim().length() < 8) {
+                    throw new ValidasiException("Password baru minimal harus 8 karakter.");
+                }
+                if (passwordConfirm == null || !passwordBaru.equals(passwordConfirm)) {
+                    throw new ValidasiException("Konfirmasi password baru tidak cocok.");
+                }
+                freshAdmin.setPassword(PasswordUtil.hashPassword(passwordBaru.trim()));
+            }
+
+            freshAdmin.setNama(name.trim());
+            freshAdmin.setEmail(email.trim());
+            service.getUserDAO().updateProfile(freshAdmin, gantiPassword);
+
+            User refreshed = service.refreshSessionUser(freshAdmin.getId());
+            request.getSession().setAttribute("loggedUser", refreshed);
+            setFlashSuccess(request.getSession(), "Profil dan pengaturan keamanan Administrator berhasil diperbarui.");
+        } catch (WarlokException e) {
+            setFlashError(request.getSession(), e.getMessage());
+        } catch (Exception e) {
+            setFlashError(request.getSession(), "Gagal menyimpan profil Administrator: " + e.getMessage());
+        }
+        response.sendRedirect(request.getContextPath() + "/admin/profil");
     }
 }

@@ -43,7 +43,7 @@
                 </div>
 
                 <div class="mb-4">
-                    <p class="text-xs text-slate-300 font-medium mb-1">Total Transaksi Reservasi Selesai</p>
+                    <p class="text-xs text-slate-300 font-medium mb-1">Total Belanja Berhasil</p>
                     <div class="text-2xl font-extrabold tracking-tight">Rp <%= FormatUtil.rupiahNumber(totalBelanjaSelesai) %></div>
                     <div class="text-xs text-slate-300/90 font-medium mt-1 truncate"><%= (user != null && user.getAlamat() != null) ? FormatUtil.esc(user.getAlamat()) : "Sekitar Kampus" %></div>
                 </div>

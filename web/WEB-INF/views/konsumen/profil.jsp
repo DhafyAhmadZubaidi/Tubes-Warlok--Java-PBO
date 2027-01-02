@@ -1,4 +1,5 @@
 <%@ page contentType="text/html;charset=UTF-8" pageEncoding="UTF-8" %>
+<%@ page import="model.Store" %>
 <%@ page import="model.User" %>
 <%@ page import="util.FormatUtil" %>
 <%
@@ -7,7 +8,8 @@
     User user = (User) request.getAttribute("user");
     String avatarUrl = user != null ? user.getAvatarUrl(ctx) : null;
     String rawFoto = (user != null && user.getFotoProfil() != null) ? user.getFotoProfil() : "";
-    String extFotoUrl = rawFoto.startsWith("http") ? rawFoto : "";
+    String externalFotoUrl = rawFoto.startsWith("http") ? rawFoto : "";
+    Store userStore = user != null ? user.getStore() : null;
 %>
 <jsp:include page="/WEB-INF/views/partials/layout-top.jsp" />
 
@@ -45,7 +47,7 @@
 
                     <div id="namaTokoUpgradeBox" class="hidden">
                         <label class="block font-bold text-[#E74C3C] mb-1">Nama Toko / Warung Anda</label>
-                        <input type="text" name="nama_toko" value="<%= (user != null && user.getStore() != null) ? FormatUtil.esc(user.getStore().getNama()) : "" %>"
+                        <input type="text" name="nama_toko" value="<%= userStore != null ? FormatUtil.esc(userStore.getNama()) : "" %>"
                                placeholder="Contoh: Warung Sembako <%= user != null ? FormatUtil.esc(user.getNama()) : "" %>"
                                class="w-full p-2.5 bg-white border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:outline-none" />
                     </div>
@@ -72,8 +74,21 @@
                                class="w-full p-2.5 bg-[#F5F5F5] border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:outline-none" />
                     </div>
                     <div>
-                        <label class="block font-bold mb-1">Password Baru (Opsional)</label>
+                        <label class="block font-bold mb-1">Password Saat Ini <span class="text-gray-400 font-normal">(wajib jika ganti email/password)</span></label>
+                        <input type="password" name="current_password" placeholder="Masukkan password saat ini"
+                               class="w-full p-2.5 bg-[#F5F5F5] border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:outline-none" />
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                        <label class="block font-bold mb-1">Password Baru (Opsional, min. 8 karakter)</label>
                         <input type="password" name="password_baru" placeholder="Kosongkan jika tidak diganti"
+                               class="w-full p-2.5 bg-[#F5F5F5] border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:outline-none" />
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">Konfirmasi Password Baru</label>
+                        <input type="password" name="password_baru_confirmation" placeholder="Ulangi password baru"
                                class="w-full p-2.5 bg-[#F5F5F5] border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:outline-none" />
                     </div>
                 </div>
@@ -89,7 +104,7 @@
                     <label class="block font-bold text-[#2C3E50]">Foto Profil Akun (Upload JPG/PNG atau Link URL)</label>
                     <input type="file" name="foto_profil_file" accept=".jpg,.jpeg,.png,.webp"
                            class="w-full text-[11px] file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:font-bold file:bg-[#2C3E50] file:text-white cursor-pointer" />
-                    <input type="url" name="foto_profil_url" value="<%= FormatUtil.esc(extFotoUrl) %>"
+                    <input type="url" name="foto_profil_url" value="<%= FormatUtil.esc(externalFotoUrl) %>"
                            placeholder="Atau tempel link URL foto profil (https://...)"
                            class="w-full p-2.5 bg-white border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:outline-none" />
                 </div>
@@ -109,7 +124,7 @@
                     <img src="<%= FormatUtil.esc(avatarUrl) %>" alt="<%= FormatUtil.esc(user.getNama()) %>" class="w-14 h-14 rounded-full object-cover border-2 border-[#E74C3C]">
                 <% } else { %>
                     <div class="w-14 h-14 rounded-full bg-[#2C3E50] text-white flex items-center justify-center text-lg font-extrabold shrink-0">
-                        <%= user != null ? FormatUtil.esc(user.getInitial()) : "K" %>
+                        <%= user != null ? FormatUtil.esc(user.getInitial()) : "U" %>
                     </div>
                 <% } %>
                 <div class="min-w-0">

@@ -102,11 +102,28 @@ public class AuthServlet extends BaseWarlokServlet {
         String namaToko = request.getParameter("nama_toko");
         String jamBuka = request.getParameter("jam_buka");
         String jamTutup = request.getParameter("jam_tutup");
+        String hariOperasional = request.getParameter("hari_operasional");
+        String latRaw = request.getParameter("latitude");
+        String lngRaw = request.getParameter("longitude");
+        String coordsConfirmed = request.getParameter("coords_confirmed");
+
+        Double customLat = null;
+        Double customLng = null;
+        if ("1".equals(coordsConfirmed) && latRaw != null && lngRaw != null) {
+            try {
+                customLat = Double.parseDouble(latRaw.trim());
+                customLng = Double.parseDouble(lngRaw.trim());
+            } catch (NumberFormatException ignored) {
+                customLat = null;
+                customLng = null;
+            }
+        }
 
         try {
             User created = service.registerNewAccount(
                     role, name, username, email, password, passwordConfirm,
-                    alamat, noIdentitas, namaToko, jamBuka, jamTutup
+                    alamat, noIdentitas, namaToko, jamBuka, jamTutup,
+                    hariOperasional, customLat, customLng
             );
 
             HttpSession session = request.getSession(true);
@@ -114,11 +131,13 @@ public class AuthServlet extends BaseWarlokServlet {
             setFlashSuccess(session, "Registrasi berhasil dan akun Anda langsung aktif.");
             response.sendRedirect(request.getContextPath() + created.getDashboardPath());
         } catch (WarlokException e) {
-            preserveRegisterForm(request, role, name, username, email, alamat, noIdentitas, namaToko, jamBuka, jamTutup);
+            preserveRegisterForm(request, role, name, username, email, alamat, noIdentitas,
+                    namaToko, jamBuka, jamTutup, hariOperasional, latRaw, lngRaw, coordsConfirmed);
             request.setAttribute("flashError", e.getMessage());
             forwardView(request, response, "auth/register.jsp", "register");
         } catch (Exception e) {
-            preserveRegisterForm(request, role, name, username, email, alamat, noIdentitas, namaToko, jamBuka, jamTutup);
+            preserveRegisterForm(request, role, name, username, email, alamat, noIdentitas,
+                    namaToko, jamBuka, jamTutup, hariOperasional, latRaw, lngRaw, coordsConfirmed);
             request.setAttribute("flashError", "Gagal memproses pendaftaran: " + e.getMessage());
             forwardView(request, response, "auth/register.jsp", "register");
         }
@@ -126,7 +145,8 @@ public class AuthServlet extends BaseWarlokServlet {
 
     private void preserveRegisterForm(HttpServletRequest req, String role, String name, String username,
                                       String email, String alamat, String noIdentitas,
-                                      String namaToko, String jamBuka, String jamTutup) {
+                                      String namaToko, String jamBuka, String jamTutup,
+                                      String hariOperasional, String latRaw, String lngRaw, String coordsConfirmed) {
         req.setAttribute("oldRole", role);
         req.setAttribute("oldName", name);
         req.setAttribute("oldUsername", username);
@@ -136,6 +156,10 @@ public class AuthServlet extends BaseWarlokServlet {
         req.setAttribute("oldNamaToko", namaToko);
         req.setAttribute("oldJamBuka", jamBuka);
         req.setAttribute("oldJamTutup", jamTutup);
+        req.setAttribute("oldHariOperasional", hariOperasional);
+        req.setAttribute("oldLatitude", latRaw);
+        req.setAttribute("oldLongitude", lngRaw);
+        req.setAttribute("oldCoordsConfirmed", coordsConfirmed);
     }
 
     private void performLogout(HttpServletRequest request, HttpServletResponse response)

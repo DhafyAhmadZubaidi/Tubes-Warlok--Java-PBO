@@ -1,4 +1,5 @@
 <%@ page contentType="text/html;charset=UTF-8" pageEncoding="UTF-8" %>
+<%@ page import="java.util.Locale" %>
 <%@ page import="model.Store" %>
 <%@ page import="model.User" %>
 <%@ page import="util.FormatUtil" %>
@@ -10,7 +11,7 @@
     if (store == null) store = new Store();
     String avatarUrl = user != null ? user.getAvatarUrl(ctx) : null;
     String rawFoto = (user != null && user.getFotoProfil() != null) ? user.getFotoProfil() : "";
-    String extFotoUrl = rawFoto.startsWith("http") ? rawFoto : "";
+    String externalFotoUrl = rawFoto.startsWith("http") ? rawFoto : "";
 %>
 <jsp:include page="/WEB-INF/views/partials/layout-top.jsp" />
 
@@ -69,8 +70,21 @@
                                class="w-full p-2.5 bg-[#F5F5F5] border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:outline-none" />
                     </div>
                     <div>
-                        <label class="block font-bold mb-1">Password Baru (Opsional)</label>
+                        <label class="block font-bold mb-1">Password Saat Ini <span class="text-gray-400 font-normal">(wajib jika ganti email/password)</span></label>
+                        <input type="password" name="current_password" placeholder="Masukkan password saat ini"
+                               class="w-full p-2.5 bg-[#F5F5F5] border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:outline-none" />
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div>
+                        <label class="block font-bold mb-1">Password Baru (Opsional, min. 8 karakter)</label>
                         <input type="password" name="password_baru" placeholder="Kosongkan jika tidak diganti"
+                               class="w-full p-2.5 bg-[#F5F5F5] border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:outline-none" />
+                    </div>
+                    <div>
+                        <label class="block font-bold mb-1">Konfirmasi Password Baru</label>
+                        <input type="password" name="password_baru_confirmation" placeholder="Ulangi password baru"
                                class="w-full p-2.5 bg-[#F5F5F5] border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:outline-none" />
                     </div>
                 </div>
@@ -86,7 +100,7 @@
                     <label class="block font-bold text-[#2C3E50]">Foto Profil Akun (Upload JPG/PNG atau Link URL)</label>
                     <input type="file" name="foto_profil_file" accept=".jpg,.jpeg,.png,.webp"
                            class="w-full text-[11px] file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:font-bold file:bg-[#2C3E50] file:text-white cursor-pointer" />
-                    <input type="url" name="foto_profil_url" value="<%= FormatUtil.esc(extFotoUrl) %>"
+                    <input type="url" name="foto_profil_url" value="<%= FormatUtil.esc(externalFotoUrl) %>"
                            placeholder="Atau tempel link URL foto profil (https://...)"
                            class="w-full p-2.5 bg-white border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:outline-none" />
                 </div>
@@ -121,7 +135,7 @@
             <div class="p-4 rounded-2xl bg-[#F5F5F5] border border-gray-200 space-y-1.5">
                 <p class="font-extrabold text-[#2C3E50]"><%= FormatUtil.esc(store.getNama()) %></p>
                 <p class="text-gray-600">Jam Operasional: <b><%= FormatUtil.esc(store.getHariOperasional()) %>, <%= FormatUtil.esc(store.getJamKerjaLabel()) %></b></p>
-                <p class="text-gray-600">Koordinat Peta: <b><%= store.getLatitude() %>, <%= store.getLongitude() %></b></p>
+                <p class="text-gray-600">Koordinat Peta: <b><%= String.format(Locale.US, "%.7f", store.getLatitude()) %>, <%= String.format(Locale.US, "%.7f", store.getLongitude()) %></b></p>
                 <p class="text-gray-600">Legalitas: <b><%= FormatUtil.esc(store.getNomorLegalitas()) %></b></p>
             </div>
         </div>

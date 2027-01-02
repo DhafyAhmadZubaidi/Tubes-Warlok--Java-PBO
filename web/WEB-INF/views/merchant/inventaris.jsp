@@ -92,9 +92,15 @@
                 </div>
 
                 <div class="sm:col-span-2">
-                    <label class="block font-bold mb-1">Alamat Lengkap Warung</label>
-                    <input type="text" name="alamat_koordinat" value="<%= FormatUtil.esc(store.getAlamatKoordinat()) %>" required
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                        <label class="block font-bold">Alamat Lengkap Warung</label>
+                        <button type="button" id="btnMerchantGeocode" class="px-2.5 py-1 rounded-lg bg-[#E74C3C] hover:bg-red-700 text-white text-[11px] font-bold cursor-pointer transition">
+                            Cari Alamat di Peta
+                        </button>
+                    </div>
+                    <input type="text" id="inputAlamatToko" name="alamat_koordinat" value="<%= FormatUtil.esc(store.getAlamatKoordinat()) %>" required
                            class="w-full p-2.5 bg-[#F5F5F5] border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:outline-none" />
+                    <p id="merchantGeocodeStatus" class="hidden mt-1 text-[11px] font-semibold"></p>
                 </div>
 
                 <div>
@@ -178,7 +184,10 @@
                         <option value="Karung 5kg">Karung 5kg</option>
                         <option value="Botol">Botol</option>
                         <option value="Pouch">Pouch</option>
+                        <option value="Kaleng">Kaleng</option>
+                        <option value="Kotak">Kotak</option>
                         <option value="Tabung">Tabung</option>
+                        <option value="Galon 19L">Galon 19L</option>
                     </select>
                 </div>
 
@@ -204,12 +213,26 @@
                     <label class="block font-bold mb-1">Atau Pilih Katalog Bawaan</label>
                     <select name="gambar_katalog" id="f_gambar_katalog" onchange="previewCatalogImg(this.value)" class="w-full p-2.5 bg-[#F5F5F5] border border-gray-300 rounded-xl focus:border-[#E74C3C] focus:outline-none">
                         <option value="">-- Tidak Pakai Katalog --</option>
-                        <option value="indomie goreng cabe ijo.jpeg">Indomie Goreng</option>
-                        <option value="indomie soto.jpeg">Indomie Soto</option>
-                        <option value="beras.jpeg">Beras Karung</option>
-                        <option value="telur.jpeg">Telur Ayam</option>
-                        <option value="air kemasan.jpeg">Air Mineral</option>
+                        <option value="beras.jpeg">Beras Karung / Eceran</option>
+                        <option value="minyak-goreng.jpg">Minyak Goreng Kemasan</option>
+                        <option value="telur.jpeg">Telur Ayam Ras</option>
+                        <option value="gula-pasir.jpg">Gula Pasir Putih</option>
+                        <option value="tepung-terigu.jpg">Tepung Terigu Serbaguna</option>
+                        <option value="garam-dapur.jpg">Garam Dapur Beryodium</option>
+                        <option value="margarin.jpg">Margarin Serbaguna</option>
+                        <option value="kecap-manis.jpg">Kecap Manis</option>
+                        <option value="saus-sambal.jpg">Saus Sambal Botol</option>
+                        <option value="gas-lpg-3kg.jpg">Tabung Gas LPG</option>
+                        <option value="air-galon.jpg">Air Galon 19L</option>
+                        <option value="air kemasan.jpeg">Air Mineral Botol</option>
+                        <option value="indomie goreng cabe ijo.jpeg">Mie Instan Goreng</option>
+                        <option value="indomie soto.jpeg">Mie Instan Kuah Soto</option>
+                        <option value="sarden-kaleng.jpg">Sarden Kaleng</option>
+                        <option value="kopi-renceng.jpg">Kopi Sachet Renceng</option>
+                        <option value="teh-celup.jpg">Teh Celup Kotak</option>
+                        <option value="susu-kental-manis.jpg">Susu Kental Manis</option>
                         <option value="sabun.jpeg">Sabun Cuci Piring</option>
+                        <option value="deterjen-bubuk.jpg">Deterjen Bubuk Pakaian</option>
                     </select>
                 </div>
             </div>
@@ -439,6 +462,48 @@ const CATALOG_BASE_URL = "<%= ctx %>/images/";
                 },
                 { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
             );
+        });
+    }
+
+    const geocodeBtn = document.getElementById('btnMerchantGeocode');
+    const alamatInput = document.getElementById('inputAlamatToko');
+    const statusEl = document.getElementById('merchantGeocodeStatus');
+    const GEOCODE_SEARCH_URL = "<%= ctx %>/api/geocode/search";
+
+    if (geocodeBtn && alamatInput && statusEl) {
+        geocodeBtn.addEventListener('click', async function () {
+            const q = alamatInput.value.trim();
+            if (q.length < 3) {
+                statusEl.textContent = 'Masukkan alamat lengkap minimal 3 karakter.';
+                statusEl.className = 'mt-1 text-[11px] font-semibold text-red-600';
+                return;
+            }
+            geocodeBtn.disabled = true;
+            statusEl.textContent = 'Mencari alamat di peta...';
+            statusEl.className = 'mt-1 text-[11px] font-semibold text-gray-500';
+            try {
+                const res = await fetch(GEOCODE_SEARCH_URL + '?q=' + encodeURIComponent(q), {
+                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+                });
+                const payload = await res.json();
+                const best = (Array.isArray(payload.results) && payload.results.length > 0) ? payload.results[0] : null;
+                if (!best) {
+                    statusEl.textContent = 'Alamat tidak ditemukan otomatis. Geser pin merah langsung di peta.';
+                    statusEl.className = 'mt-1 text-[11px] font-semibold text-red-600';
+                    return;
+                }
+                marker.setLatLng([best.lat, best.lng]);
+                map.flyTo([best.lat, best.lng], 16, { duration: 0.45 });
+                latInput.value = Number(best.lat).toFixed(7);
+                lngInput.value = Number(best.lng).toFixed(7);
+                statusEl.textContent = 'Pin peta dipindahkan ke: ' + best.display_name;
+                statusEl.className = 'mt-1 text-[11px] font-semibold text-emerald-600';
+            } catch (_) {
+                statusEl.textContent = 'Gagal mencari alamat. Geser pin langsung di peta.';
+                statusEl.className = 'mt-1 text-[11px] font-semibold text-red-600';
+            } finally {
+                geocodeBtn.disabled = false;
+            }
         });
     }
 })();

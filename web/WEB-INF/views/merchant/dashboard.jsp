@@ -1,6 +1,7 @@
 <%@ page contentType="text/html;charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ page import="java.util.List" %>
 <%@ page import="java.util.Locale" %>
+<%@ page import="java.util.Map" %>
 <%@ page import="model.Produk" %>
 <%@ page import="model.Reservasi" %>
 <%@ page import="model.Store" %>
@@ -15,6 +16,14 @@
     long omzetSelesai = omzetObj != null ? omzetObj : 0L;
     Long hariIniObj = (Long) request.getAttribute("pendapatanHariIni");
     long pendapatanHariIni = hariIniObj != null ? hariIniObj : 0L;
+    Double pertObj = (Double) request.getAttribute("pertumbuhanHarian");
+    double pertumbuhanHarian = pertObj != null ? pertObj : 0.0;
+
+    List<Map<String, Object>> trendHarian = (List<Map<String, Object>>) request.getAttribute("trendHarian");
+    Integer total7HariObj = (Integer) request.getAttribute("totalReservasi7Hari");
+    int totalReservasi7Hari = total7HariObj != null ? total7HariObj : 0;
+    String peakDayName = (String) request.getAttribute("peakDayName");
+    if (peakDayName == null || peakDayName.isEmpty()) peakDayName = "-";
 
     List<Reservasi> antreanReservasi = (List<Reservasi>) request.getAttribute("antreanReservasi");
     Long estObj = (Long) request.getAttribute("estimasiAntrean");
@@ -101,74 +110,61 @@
                 <p class="text-xs font-semibold text-slate-500">Pendapatan Hari Ini</p>
                 <p class="text-xl font-extrabold text-[#2C3E50] tracking-tight mt-0.5">+Rp <%= FormatUtil.rupiahNumber(pendapatanHariIni) %></p>
             </div>
-            <div class="flex items-center gap-1 bg-[#FDEAEA] text-[#E74C3C] px-3 py-1.5 rounded-full text-xs font-bold">
-                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3" viewBox="0 0 24 24">
-                    <polyline points="18 15 12 9 6 15"></polyline>
-                </svg>
-                <span>+12.8%</span>
+            <div class="flex items-center gap-1 <%= pertumbuhanHarian >= 0 ? "bg-emerald-50 text-emerald-700" : "bg-[#FDEAEA] text-[#E74C3C]" %> px-3 py-1.5 rounded-full text-xs font-bold">
+                <span><%= (pertumbuhanHarian >= 0 ? "+" : "") + String.format(Locale.US, "%.1f", pertumbuhanHarian) %>%</span>
             </div>
         </div>
     </section>
 
-    <!-- ================= CARD 2: TREN KUNJUNGAN & PENCARIAN (COL-SPAN-4) ================= -->
+    <!-- ================= CARD 2: TREN RESERVASI 7 HARI TERAKHIR (COL-SPAN-4) ================= -->
     <section class="card-bubble p-6 lg:col-span-4 flex flex-col justify-between hover:shadow-lg transition-shadow">
         <div>
             <div class="flex items-center justify-between mb-4">
                 <div>
-                    <h3 class="font-extrabold text-[#2C3E50] text-base">Tren Kunjungan Mahasiswa</h3>
-                    <p class="text-xs text-slate-400 font-medium">Berdasarkan pencarian stok terdekat</p>
+                    <h3 class="font-extrabold text-[#2C3E50] text-base">Tren Reservasi 7 Hari Terakhir</h3>
+                    <p class="text-xs text-slate-400 font-medium">Data riil pesanan masuk dari database</p>
                 </div>
-                <div class="bg-slate-100 p-1 rounded-full flex text-xs font-bold">
-                    <button type="button" id="btnBulanan" onclick="ubahPeriodeTren('bulanan')" class="px-3 py-1 rounded-full bg-[#E74C3C] text-white shadow-sm transition cursor-pointer">Bulanan</button>
-                    <button type="button" id="btnTahunan" onclick="ubahPeriodeTren('tahunan')" class="px-3 py-1 rounded-full text-slate-500 hover:text-[#2C3E50] transition cursor-pointer">Tahunan</button>
-                </div>
+                <span class="px-3 py-1 rounded-full bg-[#FDEAEA] text-[#E74C3C] text-[11px] font-bold">Live DB</span>
             </div>
 
             <div class="flex items-baseline gap-2 mb-6">
-                <span id="angkaTren" class="text-3xl font-extrabold text-[#2C3E50] tracking-tight">1.428</span>
-                <span id="labelTren" class="text-xs font-semibold text-slate-400">Pengunjung / Minggu</span>
+                <span id="angkaTren" class="text-3xl font-extrabold text-[#2C3E50] tracking-tight"><%= FormatUtil.rupiahNumber(totalReservasi7Hari) %></span>
+                <span id="labelTren" class="text-xs font-semibold text-slate-400">Reservasi / 7 Hari</span>
             </div>
 
-            <!-- BARS VISUALIZATION -->
+            <!-- BARS VISUALIZATION (DATA RIIL) -->
             <div class="h-48 flex items-end justify-between gap-2.5 pt-4 px-1">
-                <div class="flex-1 flex flex-col items-center gap-2 h-full justify-end">
-                    <div id="bar-0" class="w-full bar-stripes rounded-full transition-all hover:opacity-80" style="height: 55%;" title="Senin: 180 pengunjung"></div>
-                    <span class="text-[10px] font-bold text-slate-400">SEN</span>
-                </div>
-                <div class="flex-1 flex flex-col items-center gap-2 h-full justify-end">
-                    <div id="bar-1" class="w-full bar-stripes rounded-full transition-all hover:opacity-80" style="height: 40%;" title="Selasa: 140 pengunjung"></div>
-                    <span class="text-[10px] font-bold text-slate-400">SEL</span>
-                </div>
-                <div class="flex-1 flex flex-col items-center gap-2 h-full justify-end">
-                    <div id="bar-2" class="w-full bar-stripes rounded-full transition-all hover:opacity-80" style="height: 70%;" title="Rabu: 230 pengunjung"></div>
-                    <span class="text-[10px] font-bold text-slate-400">RAB</span>
-                </div>
-                <div class="flex-1 flex flex-col items-center gap-2 h-full justify-end relative">
-                    <div class="absolute -top-7 px-1.5 py-0.5 rounded-full bg-[#E74C3C] text-white text-[9px] font-extrabold whitespace-nowrap shadow-sm">
-                        +17.8%
+                <% if (trendHarian != null) {
+                       for (int idx = 0; idx < trendHarian.size(); idx++) {
+                           Map<String, Object> day = trendHarian.get(idx);
+                           boolean isPeak = Boolean.TRUE.equals(day.get("is_peak"));
+                           int cnt = day.get("count") != null ? (Integer) day.get("count") : 0;
+                           int heightPct = day.get("height_pct") != null ? (Integer) day.get("height_pct") : 12;
+                           String lbl = day.get("label") != null ? String.valueOf(day.get("label")) : "-";
+                           String dayName = day.get("day_name") != null ? String.valueOf(day.get("day_name")) : "-";
+                           String dateStr = day.get("date") != null ? String.valueOf(day.get("date")) : "-";
+                %>
+                    <div class="flex-1 flex flex-col items-center gap-2 h-full justify-end relative">
+                        <% if (isPeak) { %>
+                            <div class="absolute -top-6 px-1.5 py-0.5 rounded-full bg-[#E74C3C] text-white text-[9px] font-extrabold whitespace-nowrap shadow-sm">
+                                <%= cnt %>
+                            </div>
+                        <% } %>
+                        <div id="bar-<%= idx %>"
+                             class="w-full <%= isPeak ? "bg-[#E74C3C] shadow-md shadow-[#E74C3C]/25" : "bar-stripes" %> rounded-full transition-all hover:opacity-80"
+                             style="height: <%= heightPct %>%;"
+                             title="<%= FormatUtil.esc(dayName) %> (<%= FormatUtil.esc(dateStr) %>): <%= cnt %> reservasi"></div>
+                        <span class="text-[10px] <%= isPeak ? "font-extrabold text-[#E74C3C]" : "font-bold text-slate-400" %>"><%= FormatUtil.esc(lbl) %></span>
                     </div>
-                    <div id="bar-3" class="w-full bg-[#E74C3C] rounded-full shadow-md shadow-[#E74C3C]/25 transition-all hover:scale-105" style="height: 92%;" title="Kamis: 340 pengunjung (Paling Ramai)"></div>
-                    <span class="text-[10px] font-extrabold text-[#E74C3C]">KAM</span>
-                </div>
-                <div class="flex-1 flex flex-col items-center gap-2 h-full justify-end">
-                    <div id="bar-4" class="w-full bar-stripes rounded-full transition-all hover:opacity-80" style="height: 80%;" title="Jumat: 290 pengunjung"></div>
-                    <span class="text-[10px] font-bold text-slate-400">JUM</span>
-                </div>
-                <div class="flex-1 flex flex-col items-center gap-2 h-full justify-end">
-                    <div id="bar-5" class="w-full bar-stripes rounded-full transition-all hover:opacity-80" style="height: 60%;" title="Sabtu: 210 pengunjung"></div>
-                    <span class="text-[10px] font-bold text-slate-400">SAB</span>
-                </div>
-                <div class="flex-1 flex flex-col items-center gap-2 h-full justify-end">
-                    <div id="bar-6" class="w-full bar-stripes rounded-full transition-all hover:opacity-80" style="height: 35%;" title="Minggu: 110 pengunjung"></div>
-                    <span class="text-[10px] font-bold text-slate-400">MIN</span>
-                </div>
+                <%     }
+                   } %>
             </div>
         </div>
 
         <div class="mt-4 pt-3 flex items-center justify-between text-xs text-slate-500 font-medium">
             <span class="flex items-center gap-1.5">
                 <span class="w-2.5 h-2.5 rounded-full bg-[#E74C3C]"></span>
-                <span>Hari terpadat: Kamis (Pra-Kuliah Umum)</span>
+                <span>Hari terpadat: <%= FormatUtil.esc(peakDayName) %></span>
             </span>
             <span class="text-slate-400">Radius <%= store.getJarakMeter() %>m</span>
         </div>
@@ -214,17 +210,22 @@
             </div>
 
             <% if (firstPending != null) { %>
-                <div class="text-xs text-slate-600 bg-slate-50 border border-slate-200/60 rounded-2xl p-3 mb-3 flex items-center justify-between">
-                    <div class="truncate pr-2">
-                        <span class="font-mono font-bold text-[#2C3E50]"><%= FormatUtil.esc(firstPending.getKodeReservasi()) %></span>
-                        <span class="text-gray-500 ml-1"><%= firstPending.getProduct() != null ? FormatUtil.esc(firstPending.getProduct().getNama()) : "" %> (x<%= firstPending.getJumlah() %>)</span>
+                <div class="text-xs text-slate-600 bg-slate-50 border border-slate-200/60 rounded-2xl p-3 mb-3 space-y-1.5">
+                    <div class="flex items-center justify-between">
+                        <div class="truncate pr-2">
+                            <span class="font-mono font-bold text-[#2C3E50]"><%= FormatUtil.esc(firstPending.getKodeReservasi()) %></span>
+                            <span class="text-gray-500 ml-1"><%= firstPending.getProduct() != null ? FormatUtil.esc(firstPending.getProduct().getNama()) : "" %> (x<%= firstPending.getJumlah() %>)</span>
+                        </div>
+                        <span class="font-bold text-[#E74C3C] shrink-0"><%= firstPending.getUser() != null ? FormatUtil.esc(firstPending.getUser().getNama()) : "" %></span>
                     </div>
-                    <span class="font-bold text-[#E74C3C] shrink-0"><%= firstPending.getUser() != null ? FormatUtil.esc(firstPending.getUser().getNama()) : "" %></span>
+                    <div class="flex items-center gap-1.5 text-[10px]">
+                        <span class="bg-slate-200 text-[#2C3E50] font-bold px-2 py-0.5 rounded">Bayar di Warung</span>
+                    </div>
                 </div>
             <% } else { %>
-                <div class="text-xs text-slate-600 flex items-center justify-between mb-4 px-1">
-                    <span>Rata-rata waktu tunggu: <strong class="text-[#2C3E50]">12 menit</strong></span>
-                    <span class="text-[#2C3E50] font-semibold">Tepat Waktu 96%</span>
+                <div class="text-xs text-slate-500 bg-slate-50 border border-slate-200/60 rounded-2xl p-3 mb-4 flex items-center justify-between">
+                    <span>Belum ada antrean reservasi aktif.</span>
+                    <span class="text-emerald-700 font-bold">Siap Terima Pesanan</span>
                 </div>
             <% } %>
         </div>
@@ -234,13 +235,23 @@
             <% if (firstPending != null) { %>
                 <form action="<%= ctx %>/merchant/reservasi/status" method="POST">
                     <input type="hidden" name="reservation_id" value="<%= firstPending.getId() %>">
-                    <input type="hidden" name="aksi" value="selesai">
-                    <button type="submit" class="w-full py-3 rounded-full bg-[#E74C3C] text-white font-bold text-xs hover:bg-[#D63031] transition flex items-center justify-center gap-1.5 shadow-sm cursor-pointer">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" viewBox="0 0 24 24">
-                            <polyline points="20 6 9 17 4 12"></polyline>
-                        </svg>
-                        <span>Proses Ambil</span>
-                    </button>
+                    <% if ("pending".equalsIgnoreCase(firstPending.getStatus())) { %>
+                        <input type="hidden" name="aksi" value="terima">
+                        <button type="submit" class="w-full py-3 rounded-full bg-[#2C3E50] text-white font-bold text-xs hover:bg-slate-700 transition flex items-center justify-center gap-1.5 shadow-sm cursor-pointer">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" viewBox="0 0 24 24">
+                                <polyline points="20 6 9 17 4 12"></polyline>
+                            </svg>
+                            <span>Terima</span>
+                        </button>
+                    <% } else { %>
+                        <input type="hidden" name="aksi" value="selesai">
+                        <button type="submit" class="w-full py-3 rounded-full bg-[#E74C3C] text-white font-bold text-xs hover:bg-[#D63031] transition flex items-center justify-center gap-1.5 shadow-sm cursor-pointer">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" viewBox="0 0 24 24">
+                                <polyline points="20 6 9 17 4 12"></polyline>
+                            </svg>
+                            <span>Selesai Ambil</span>
+                        </button>
+                    <% } %>
                 </form>
                 <a href="<%= ctx %>/merchant/reservasi" class="w-full py-3 rounded-full bg-slate-100 hover:bg-slate-200 text-[#2C3E50] font-bold text-xs transition text-center">
                     Semua Antrean
@@ -390,34 +401,5 @@
     </section>
 
 </div>
-
-<script>
-function ubahPeriodeTren(mode) {
-    const btnBulanan = document.getElementById('btnBulanan');
-    const btnTahunan = document.getElementById('btnTahunan');
-    const angka = document.getElementById('angkaTren');
-    const label = document.getElementById('labelTren');
-    const heights = mode === 'bulanan'
-        ? ['55%', '40%', '70%', '92%', '80%', '60%', '35%']
-        : ['65%', '52%', '78%', '96%', '85%', '72%', '48%'];
-
-    if (mode === 'bulanan') {
-        btnBulanan.className = 'px-3 py-1 rounded-full bg-[#E74C3C] text-white shadow-sm transition cursor-pointer';
-        btnTahunan.className = 'px-3 py-1 rounded-full text-slate-500 hover:text-[#2C3E50] transition cursor-pointer';
-        angka.textContent = '1.428';
-        label.textContent = 'Pengunjung / Minggu';
-    } else {
-        btnTahunan.className = 'px-3 py-1 rounded-full bg-[#E74C3C] text-white shadow-sm transition cursor-pointer';
-        btnBulanan.className = 'px-3 py-1 rounded-full text-slate-500 hover:text-[#2C3E50] transition cursor-pointer';
-        angka.textContent = '18.640';
-        label.textContent = 'Pengunjung / Tahun';
-    }
-
-    heights.forEach((h, idx) => {
-        const el = document.getElementById('bar-' + idx);
-        if (el) el.style.height = h;
-    });
-}
-</script>
 
 <jsp:include page="/WEB-INF/views/partials/layout-bottom.jsp" />

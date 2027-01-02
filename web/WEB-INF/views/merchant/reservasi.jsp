@@ -15,6 +15,8 @@
     int cntPending = counts != null ? counts.getOrDefault("pending", 0) : 0;
     int cntReady = counts != null ? counts.getOrDefault("ready", 0) : 0;
     int cntCompleted = counts != null ? counts.getOrDefault("completed", 0) : 0;
+    int cntRejected = counts != null ? counts.getOrDefault("rejected", 0) : 0;
+    int cntCancelled = counts != null ? counts.getOrDefault("cancelled", 0) : 0;
 %>
 <jsp:include page="/WEB-INF/views/partials/layout-top.jsp" />
 
@@ -30,8 +32,8 @@
             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 text-[#ff8a7e]">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
             </svg>
-            <span>Batas Hold Aktif:</span>
-            <span class="text-[#E74C3C] bg-white px-2 py-0.5 rounded">30 Menit</span>
+            <span>Durasi Hold Fleksibel:</span>
+            <span class="text-[#E74C3C] bg-white px-2 py-0.5 rounded">15 / 30 / 60 Menit</span>
         </div>
     </div>
 
@@ -53,6 +55,14 @@
         <a href="<%= ctx %>/merchant/reservasi?status=completed"
            class="px-3.5 py-1.5 rounded-lg font-bold transition <%= "completed".equals(filterStatus) ? "bg-[#2C3E50] text-white" : "bg-[#F5F5F5] text-[#2C3E50] hover:bg-gray-200" %>">
             Selesai (<%= cntCompleted %>)
+        </a>
+        <a href="<%= ctx %>/merchant/reservasi?status=rejected"
+           class="px-3.5 py-1.5 rounded-lg font-bold transition <%= "rejected".equals(filterStatus) ? "bg-[#2C3E50] text-white" : "bg-[#F5F5F5] text-[#2C3E50] hover:bg-gray-200" %>">
+            Ditolak (<%= cntRejected %>)
+        </a>
+        <a href="<%= ctx %>/merchant/reservasi?status=cancelled"
+           class="px-3.5 py-1.5 rounded-lg font-bold transition <%= "cancelled".equals(filterStatus) ? "bg-[#2C3E50] text-white" : "bg-[#F5F5F5] text-[#2C3E50] hover:bg-gray-200" %>">
+            Dibatalkan (<%= cntCancelled %>)
         </a>
     </div>
 
@@ -79,6 +89,12 @@
                             <span class="bg-red-100 text-red-700 font-bold px-2.5 py-0.5 rounded">Ditolak</span>
                         <% } else { %>
                             <span class="bg-gray-200 text-gray-600 font-bold px-2.5 py-0.5 rounded">Dibatalkan Konsumen</span>
+                        <% } %>
+
+                        <% if ("completed".equalsIgnoreCase(res.getStatus())) { %>
+                            <span class="bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold px-2.5 py-0.5 rounded">Lunas di Warung</span>
+                        <% } else { %>
+                            <span class="bg-slate-200 text-[#2C3E50] font-bold px-2.5 py-0.5 rounded">Bayar di Warung</span>
                         <% } %>
                     </div>
 
@@ -124,7 +140,10 @@
                                 <span>Selesai Ambil</span>
                             </button>
                         </form>
-                        <form action="<%= ctx %>/merchant/reservasi/status" method="POST">
+                        <form action="<%= ctx %>/merchant/reservasi/status" method="POST"
+                              data-verify-title="Verifikasi Pembatalan Reservasi"
+                              data-verify-message="Reservasi <%= FormatUtil.esc(res.getKodeReservasi()) %> milik <%= FormatUtil.esc(pemesanNama) %> akan dibatalkan/ditolak dan stok dikembalikan ke etalase warung."
+                              data-verify-button="Ya, Batalkan Reservasi">
                             <input type="hidden" name="reservation_id" value="<%= res.getId() %>">
                             <input type="hidden" name="aksi" value="tolak">
                             <button type="submit" class="px-3.5 py-2 bg-gray-300 hover:bg-gray-400 text-[#2C3E50] font-bold rounded-lg cursor-pointer transition">

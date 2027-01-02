@@ -195,10 +195,20 @@ public class KonsumenServlet extends BaseWarlokServlet {
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
+        String sub = getSubPath(request);
+        boolean jsonReq = wantsJson(request);
+
         // Endpoint AJAX JSON tidak boleh redirect HTML jika belum login
-        if (wantsJson(request) && "/reservasi/keranjang".equals(getSubPath(request))) {
+        if (jsonReq && "/reservasi/keranjang".equals(sub)) {
             handleTambahKeranjangJson(request, response);
             return;
+        }
+        if (jsonReq && ("/reservasi/keranjang/update".equals(sub) || "/reservasi/keranjang/hapus".equals(sub))) {
+            User ajaxUser = getLoggedUser(request);
+            if (ajaxUser == null || !ajaxUser.isKonsumen()) {
+                sendJson(response, 401, "{\"ok\":false,\"message\":\"Sesi login Konsumen berakhir. Silakan login ulang.\"}");
+                return;
+            }
         }
 
         User user = requireRole(request, response, "konsumen");
@@ -206,7 +216,6 @@ public class KonsumenServlet extends BaseWarlokServlet {
             return;
         }
 
-        String sub = getSubPath(request);
         try {
             switch (sub) {
                 case "/reservasi/keranjang":
@@ -237,9 +246,17 @@ public class KonsumenServlet extends BaseWarlokServlet {
                     response.sendRedirect(request.getContextPath() + "/konsumen/dashboard");
             }
         } catch (WarlokException e) {
+            if (jsonReq) {
+                sendJson(response, 422, "{\"ok\":false,\"message\":" + JsonUtil.quote(e.getMessage()) + "}");
+                return;
+            }
             setFlashError(request.getSession(), e.getMessage());
             redirectBackOr(request, response, "/konsumen/dashboard");
         } catch (Exception e) {
+            if (jsonReq) {
+                sendJson(response, 500, "{\"ok\":false,\"message\":" + JsonUtil.quote("Terjadi kesalahan: " + e.getMessage()) + "}");
+                return;
+            }
             setFlashError(request.getSession(), "Terjadi kesalahan: " + e.getMessage());
             redirectBackOr(request, response, "/konsumen/dashboard");
         }
@@ -327,7 +344,16 @@ public class KonsumenServlet extends BaseWarlokServlet {
         }
 
         service.getCartDAO().updateQuantity(cartId, user.getId(), jumlah);
-        setFlashSuccess(request.getSession(), "Jumlah " + p.getNama() + " di keranjang reservasi diperbarui.");
+        String msg = "Jumlah " + p.getNama() + " di keranjang reservasi diperbarui.";
+
+        if (wantsJson(request)) {
+            int maxStok = Math.min(50, p.getStok());
+            int itemSubtotal = p.getHarga() * jumlah;
+            sendJson(response, 200, buildCartAjaxJson(user.getId(), item.getStoreId(), msg, jumlah, itemSubtotal, maxStok));
+            return;
+        }
+
+        setFlashSuccess(request.getSession(), msg);
         response.sendRedirect(request.getContextPath() + "/konsumen/reservasi");
     }
 
@@ -335,10 +361,56 @@ public class KonsumenServlet extends BaseWarlokServlet {
             throws Exception {
         int cartId = parseIntRequired(request.getParameter("cart_id"), "Item Keranjang");
         CartItem item = service.getCartDAO().findByIdAndUser(cartId, user.getId());
+        int storeId = item != null ? item.getStoreId() : 0;
         String nama = (item != null && item.getProduct() != null) ? item.getProduct().getNama() : "Barang";
         service.getCartDAO().deleteByIdAndUser(cartId, user.getId());
-        setFlashSuccess(request.getSession(), nama + " dihapus dari keranjang reservasi.");
+        String msg = nama + " dihapus dari keranjang reservasi.";
+
+        if (wantsJson(request)) {
+            sendJson(response, 200, buildCartAjaxJson(user.getId(), storeId, msg, 0, 0, 0));
+            return;
+        }
+
+        setFlashSuccess(request.getSession(), msg);
         response.sendRedirect(request.getContextPath() + "/konsumen/reservasi");
+    }
+
+    private String buildCartAjaxJson(int userId, int targetStoreId, String message,
+                                     int itemJumlah, int itemSubtotal, int maxStok) {
+        List<CartItem> allItems = service.getCartDAO().findByUserId(userId);
+        Map<Integer, List<CartItem>> grouped = CartDAO.groupByStore(allItems);
+
+        int totalQty = 0;
+        int totalPrice = 0;
+        for (CartItem ci : allItems) {
+            totalQty += ci.getJumlah();
+            totalPrice += ci.getSubtotal();
+        }
+
+        int storeQty = 0;
+        int storeSubtotal = 0;
+        List<CartItem> storeItems = grouped.get(targetStoreId);
+        boolean storeEmpty = (storeItems == null || storeItems.isEmpty());
+        if (!storeEmpty) {
+            for (CartItem sci : storeItems) {
+                storeQty += sci.getJumlah();
+                storeSubtotal += sci.getSubtotal();
+            }
+        }
+
+        return "{\"ok\":true,"
+                + "\"message\":" + JsonUtil.quote(message) + ","
+                + "\"jumlah\":" + itemJumlah + ","
+                + "\"item_subtotal\":" + itemSubtotal + ","
+                + "\"max_stok\":" + maxStok + ","
+                + "\"store_id\":" + targetStoreId + ","
+                + "\"store_empty\":" + storeEmpty + ","
+                + "\"store_qty\":" + storeQty + ","
+                + "\"store_subtotal\":" + storeSubtotal + ","
+                + "\"stores_count\":" + grouped.size() + ","
+                + "\"total_qty\":" + totalQty + ","
+                + "\"total_price\":" + totalPrice
+                + "}";
     }
 
     private void handleCheckoutKeranjang(HttpServletRequest request, HttpServletResponse response, User user)
@@ -431,7 +503,9 @@ public class KonsumenServlet extends BaseWarlokServlet {
         String alamat = request.getParameter("alamat");
         String noIdentitas = request.getParameter("no_identitas");
         String fotoUrl = request.getParameter("foto_profil_url");
+        String currentPassword = request.getParameter("current_password");
         String passwordBaru = request.getParameter("password_baru");
+        String passwordConfirm = request.getParameter("password_baru_confirmation");
 
         if (name == null || name.trim().isEmpty() || email == null || !email.contains("@")
                 || alamat == null || alamat.trim().isEmpty() || noIdentitas == null || noIdentitas.trim().isEmpty()) {
@@ -457,9 +531,22 @@ public class KonsumenServlet extends BaseWarlokServlet {
             fotoProfil = fotoUrl.trim();
         }
 
+        boolean emailChanged = !email.trim().equalsIgnoreCase(user.getEmail());
         boolean gantiPassword = passwordBaru != null && !passwordBaru.trim().isEmpty();
-        if (gantiPassword && passwordBaru.trim().length() < 6) {
-            throw new ValidasiException("Password baru minimal harus 6 karakter.");
+        if (emailChanged || gantiPassword) {
+            User fresh = service.getUserDAO().findById(user.getId());
+            if (fresh == null || currentPassword == null || currentPassword.isEmpty()
+                    || !PasswordUtil.verifyPassword(currentPassword, fresh.getPassword())) {
+                throw new ValidasiException("Password saat ini wajib diisi dengan benar untuk mengganti email atau password.");
+            }
+        }
+        if (gantiPassword) {
+            if (passwordBaru.trim().length() < 8) {
+                throw new ValidasiException("Password baru minimal harus 8 karakter.");
+            }
+            if (passwordConfirm == null || !passwordBaru.equals(passwordConfirm)) {
+                throw new ValidasiException("Konfirmasi password baru tidak cocok.");
+            }
         }
 
         user.setNama(name.trim());

@@ -18,8 +18,14 @@
     String roleLabel = currentUser != null ? currentUser.getRoleLabel() : "PENGGUNA";
     String displayGreeting = currentUser != null ? currentUser.getDisplayGreeting() : "Halo";
     String displaySub = currentUser != null ? currentUser.getDisplaySubtitle() : "";
-    String profilRoute = (currentUser != null && currentUser.isMerchant())
-            ? (ctx + "/merchant/profil") : (ctx + "/konsumen/profil");
+    String profilRoute;
+    if (currentUser != null && currentUser.isAdmin()) {
+        profilRoute = ctx + "/admin/profil";
+    } else if (currentUser != null && currentUser.isMerchant()) {
+        profilRoute = ctx + "/merchant/profil";
+    } else {
+        profilRoute = ctx + "/konsumen/profil";
+    }
 
     Integer navCartObj = (Integer) request.getAttribute("navCartQty");
     int navCartQty = navCartObj != null ? navCartObj : 0;
@@ -41,8 +47,8 @@
 
 <div class="min-h-screen flex flex-col lg:flex-row">
 
-    <!-- ================= 1. SIDEBAR KIRI (MENU UTAMA SESUAI ROLE) ================= -->
-    <aside class="warlok-sidebar w-full lg:w-64 bg-[#2C3E50] text-white flex flex-col justify-between p-4 shrink-0 lg:fixed lg:inset-y-0 lg:left-0 lg:h-screen lg:overflow-y-auto lg:z-40">
+    <!-- ================= 1. SIDEBAR KIRI (TETAP DIAM / STICKY SAAT SCROLL) ================= -->
+    <aside class="sidebar-scroll warlok-sidebar w-full lg:w-64 bg-[#2C3E50] text-white flex flex-col justify-between p-4 shrink-0 lg:sticky lg:top-0 lg:h-screen lg:max-h-screen lg:self-start lg:overflow-y-auto z-40">
         <div>
             <!-- Logo Aplikasi -->
             <div class="flex items-center gap-3 pb-4 border-b border-slate-600">
@@ -161,21 +167,9 @@
             </nav>
         </div>
 
-        <!-- Logout & Bantuan Warung di Sidebar HANYA untuk Admin -->
-        <% if (currentUser != null && currentUser.isAdmin()) { %>
-            <div class="pt-4 border-t border-slate-600 mt-6 space-y-3">
-                <form action="<%= ctx %>/logout" method="POST"
-                      data-verify-title="Konfirmasi Logout Admin"
-                      data-verify-message="Apakah Anda yakin ingin keluar dari sesi Administrator WarLok?"
-                      data-verify-button="Ya, Logout Sekarang">
-                    <button type="submit" class="w-full px-4 py-2.5 rounded-xl bg-[#E74C3C] hover:bg-red-700 text-white text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 shrink-0">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9" />
-                        </svg>
-                        <span>Logout Keluar</span>
-                    </button>
-                </form>
-
+        <!-- Bagian Pojok Bawah Sidebar: Tombol Logout untuk Semua User (+ Bantuan Warung khusus Admin) -->
+        <div class="pt-4 border-t border-slate-600/80 mt-6 space-y-2.5">
+            <% if (currentUser != null && currentUser.isAdmin()) { %>
                 <button type="button" onclick="openBantuanWarung()" class="w-full text-left bg-slate-800 hover:bg-slate-700 p-3 rounded-xl flex items-center gap-3 cursor-pointer transition">
                     <span class="w-8 h-8 rounded-full bg-[#E74C3C] flex items-center justify-center text-white shrink-0">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
@@ -187,20 +181,26 @@
                         <p class="text-[10px] text-gray-400">Layanan Sistem 24/7</p>
                     </div>
                 </button>
-            </div>
-        <% } else { %>
-            <div class="pt-4 border-t border-slate-700/80 mt-6">
-                <p class="text-[10px] text-slate-400 leading-relaxed px-1">
-                    Pengaturan Profil, Role Akun, Bantuan Warung, dan Logout tersedia pada menu foto profil di pojok kanan atas.
-                </p>
-            </div>
-        <% } %>
+            <% } %>
+
+            <form action="<%= ctx %>/logout" method="POST"
+                  data-verify-title="Konfirmasi Logout Akun"
+                  data-verify-message="Apakah Anda yakin ingin keluar dari akun WarLok sekarang?"
+                  data-verify-button="Ya, Logout Sekarang">
+                <button type="submit" class="w-full px-4 py-2.5 rounded-xl bg-[#E74C3C] hover:bg-red-700 text-white text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer shadow-sm">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 shrink-0">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9" />
+                    </svg>
+                    <span>Logout Keluar</span>
+                </button>
+            </form>
+        </div>
     </aside>
 
     <!-- ================= 2. AREA KANAN (HEADER & KONTEN JSP) ================= -->
-    <div class="flex-1 flex flex-col min-h-screen min-w-0 lg:ml-64">
+    <div class="flex-1 flex flex-col min-h-screen min-w-0">
 
-        <!-- Header Atas dengan Ukuran Font, Dark Mode, Waktu Live, & Dropdown Profil -->
+        <!-- Header Atas dengan Waktu Live, Dark Mode, & Dropdown Profil -->
         <header class="bg-white border-b border-gray-200 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-30">
             <div>
                 <h2 class="text-base font-extrabold text-[#2C3E50]"><%= FormatUtil.esc(displayGreeting) %></h2>
@@ -217,14 +217,6 @@
                     <span class="warlok-live-date hidden sm:inline"><%= FormatUtil.todayDateWib() %></span>
                     <span class="hidden sm:inline text-gray-400">|</span>
                     <span class="warlok-live-time font-mono font-bold text-[#E74C3C]"><%= FormatUtil.nowTimeWib() %></span>
-                </div>
-
-                <!-- Pengatur Ukuran Font (A-, A, A+, A++) -->
-                <div class="inline-flex items-center bg-[#F5F5F5] border border-gray-300 rounded-xl p-0.5 text-[11px] font-extrabold" role="group" aria-label="Ukuran Font">
-                    <button type="button" data-set-font="sm" onclick="setWarlokFontSize('sm')" class="px-2 py-1 rounded-lg text-[#2C3E50] hover:bg-gray-200/60 cursor-pointer transition" title="Ukuran Font Kecil">A-</button>
-                    <button type="button" data-set-font="md" onclick="setWarlokFontSize('md')" class="px-2 py-1 rounded-lg text-[#2C3E50] hover:bg-gray-200/60 cursor-pointer transition" title="Ukuran Font Normal">A</button>
-                    <button type="button" data-set-font="lg" onclick="setWarlokFontSize('lg')" class="px-2 py-1 rounded-lg text-[#2C3E50] hover:bg-gray-200/60 cursor-pointer transition" title="Ukuran Font Besar">A+</button>
-                    <button type="button" data-set-font="xl" onclick="setWarlokFontSize('xl')" class="px-2 py-1 rounded-lg text-[#2C3E50] hover:bg-gray-200/60 cursor-pointer transition" title="Ukuran Font Sangat Besar">A++</button>
                 </div>
 
                 <!-- Toggle Dark Mode -->
@@ -251,8 +243,8 @@
                     </a>
                 <% } %>
 
-                <!-- Foto Profil Pojok Kanan Atas (Dropdown untuk Konsumen & Merchant) -->
-                <% if (currentUser != null && !currentUser.isAdmin()) { %>
+                <!-- Foto Profil Pojok Kanan Atas (Dropdown Profil & Keamanan untuk Semua Role) -->
+                <% if (currentUser != null) { %>
                     <div class="relative">
                         <button type="button" id="topProfileDropdownBtn"
                                 class="flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-full bg-[#F5F5F5] border border-gray-300 hover:border-[#E74C3C] cursor-pointer transition">
@@ -263,7 +255,7 @@
                                     <%= FormatUtil.esc(currentUser.getInitial()) %>
                                 </span>
                             <% } %>
-                            <span class="text-xs font-bold text-[#2C3E50] hidden md:inline max-w-[110px] truncate"><%= FormatUtil.esc(currentUser.getNama()) %></span>
+                            <span class="text-xs font-bold text-[#2C3E50] hidden md:inline max-w-[7.5rem] truncate"><%= FormatUtil.esc(currentUser.getNama()) %></span>
                             <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.2" stroke="currentColor" class="w-3.5 h-3.5 text-gray-500">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
                             </svg>
@@ -285,38 +277,20 @@
                                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 text-[#E74C3C] shrink-0">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
                                     </svg>
-                                    <span>Profil, Identitas &amp; Role Akun</span>
+                                    <span><%= currentUser.isAdmin() ? "Profil & Ganti Password Admin" : "Profil, Identitas & Role Akun" %></span>
                                 </a>
 
-                                <button type="button" onclick="openBantuanWarung()" class="w-full text-left px-4 py-2.5 flex items-center gap-2.5 text-[#2C3E50] hover:bg-slate-50 font-semibold cursor-pointer transition">
-                                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 text-[#E74C3C] shrink-0">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 0 0 2.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 0 1-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 0 0-1.091-.852H4.5A2.25 2.25 0 0 0 2.25 4.5v2.25Z" />
-                                    </svg>
-                                    <span>Bantuan Warung 24/7</span>
-                                </button>
-                            </div>
-
-                            <div class="pt-1.5 border-t border-gray-100 px-2">
-                                <form action="<%= ctx %>/logout" method="POST"
-                                      data-verify-title="Konfirmasi Logout Akun"
-                                      data-verify-message="Apakah Anda yakin ingin keluar dari akun WarLok sekarang?"
-                                      data-verify-button="Ya, Logout">
-                                    <button type="submit" class="w-full px-3 py-2 rounded-xl text-[#E74C3C] hover:bg-[#fdecea] font-extrabold flex items-center gap-2.5 cursor-pointer transition">
-                                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 shrink-0">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15m3 0 3-3m0 0-3-3m3 3H9" />
+                                <% if (!currentUser.isAdmin()) { %>
+                                    <button type="button" onclick="openBantuanWarung()" class="w-full text-left px-4 py-2.5 flex items-center gap-2.5 text-[#2C3E50] hover:bg-slate-50 font-semibold cursor-pointer transition">
+                                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4 text-[#E74C3C] shrink-0">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 6.75c0 8.284 6.716 15 15 15h2.25a2.25 2.25 0 0 0 2.25-2.25v-1.372c0-.516-.351-.966-.852-1.091l-4.423-1.106c-.44-.11-.902.055-1.173.417l-.97 1.293c-.282.376-.769.542-1.21.38a12.035 12.035 0 0 1-7.143-7.143c-.162-.441.004-.928.38-1.21l1.293-.97c.363-.271.527-.734.417-1.173L6.963 3.102a1.125 1.125 0 0 0-1.091-.852H4.5A2.25 2.25 0 0 0 2.25 4.5v2.25Z" />
                                         </svg>
-                                        <span>Logout Keluar</span>
+                                        <span>Bantuan Warung 24/7</span>
                                     </button>
-                                </form>
+                                <% } %>
                             </div>
                         </div>
                     </div>
-                <% } else { %>
-                    <span class="w-8 h-8 rounded-full bg-[#2C3E50] text-white flex items-center justify-center" title="<%= currentUser != null ? FormatUtil.esc(currentUser.getNama()) : "Admin" %>">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-4 h-4">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
-                        </svg>
-                    </span>
                 <% } %>
             </div>
         </header>

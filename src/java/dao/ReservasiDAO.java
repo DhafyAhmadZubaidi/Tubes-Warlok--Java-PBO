@@ -9,6 +9,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -426,11 +427,24 @@ public class ReservasiDAO implements CrudRepository<Reservasi> {
         return JDBC.executeScalarInt(sql, storeId);
     }
 
+    public long sumCompletedYesterdayByStore(int storeId) {
+        String sql = "SELECT COALESCE(SUM(total_harga), 0) FROM reservations "
+                + "WHERE store_id = ? AND status = 'completed' AND DATE(updated_at) = DATE_SUB(CURDATE(), INTERVAL 1 DAY)";
+        return JDBC.executeScalarInt(sql, storeId);
+    }
+
+    public int countCreatedOnDateByStore(int storeId, LocalDate date) {
+        String sql = "SELECT COUNT(*) FROM reservations WHERE store_id = ? AND DATE(created_at) = ?";
+        return JDBC.executeScalarInt(sql, storeId, java.sql.Date.valueOf(date));
+    }
+
     public Map<String, Integer> getCountsByStore(int storeId) {
         Map<String, Integer> counts = new HashMap<>();
         counts.put("pending", JDBC.executeScalarInt("SELECT COUNT(*) FROM reservations WHERE store_id=? AND status='pending'", storeId));
         counts.put("ready", JDBC.executeScalarInt("SELECT COUNT(*) FROM reservations WHERE store_id=? AND status='ready'", storeId));
         counts.put("completed", JDBC.executeScalarInt("SELECT COUNT(*) FROM reservations WHERE store_id=? AND status='completed'", storeId));
+        counts.put("rejected", JDBC.executeScalarInt("SELECT COUNT(*) FROM reservations WHERE store_id=? AND status='rejected'", storeId));
+        counts.put("cancelled", JDBC.executeScalarInt("SELECT COUNT(*) FROM reservations WHERE store_id=? AND status='cancelled'", storeId));
         return counts;
     }
 

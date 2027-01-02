@@ -13,6 +13,7 @@ import model.CartItem;
 import model.Produk;
 import model.Store;
 import model.User;
+import util.GeocoderUtil;
 import util.JsonUtil;
 
 /**
@@ -29,6 +30,35 @@ public class ApiServlet extends BaseWarlokServlet {
         request.setCharacterEncoding("UTF-8");
         String sub = getSubPath(request);
         String ctx = request.getContextPath();
+
+        if ("/geocode/search".equals(sub)) {
+            String q = request.getParameter("q");
+            if (q == null || q.trim().length() < 3) {
+                sendJson(response, 422, "{\"ok\":false,\"message\":\"Masukkan alamat minimal 3 karakter.\",\"results\":[]}");
+                return;
+            }
+            List<GeocoderUtil.GeocodeResult> results = GeocoderUtil.search(q.trim(), 5);
+            sendJson(response, 200, "{\"ok\":true,\"results\":" + toJsonArray(results, ctx) + "}");
+            return;
+        }
+
+        if ("/geocode/reverse".equals(sub)) {
+            try {
+                double lat = Double.parseDouble(request.getParameter("lat"));
+                double lng = Double.parseDouble(request.getParameter("lng"));
+                if (lat < -90.0 || lat > 90.0 || lng < -180.0 || lng > 180.0) {
+                    sendJson(response, 422, "{\"ok\":false,\"display_name\":null}");
+                    return;
+                }
+                String displayName = GeocoderUtil.reverse(lat, lng);
+                String json = "{\"ok\":" + (displayName != null ? "true" : "false")
+                        + ",\"display_name\":" + JsonUtil.quote(displayName) + "}";
+                sendJson(response, 200, json);
+            } catch (Exception e) {
+                sendJson(response, 422, "{\"ok\":false,\"display_name\":null}");
+            }
+            return;
+        }
 
         if ("/stores".equals(sub)) {
             List<Store> stores = service.getStoreDAO().findAllApprovedWithRelations();

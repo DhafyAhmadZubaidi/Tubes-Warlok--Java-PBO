@@ -3,7 +3,14 @@ package controller;
 import exception.ValidasiException;
 import exception.WarlokException;
 import java.io.IOException;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import javax.servlet.ServletException;
 import javax.servlet.annotation.MultipartConfig;
@@ -80,6 +87,45 @@ public class MerchantServlet extends BaseWarlokServlet {
             throws ServletException, IOException {
         long omzetSelesai = service.getReservasiDAO().sumCompletedByStore(store.getId(), false);
         long pendapatanHariIni = service.getReservasiDAO().sumCompletedByStore(store.getId(), true);
+        long pendapatanKemarin = service.getReservasiDAO().sumCompletedYesterdayByStore(store.getId());
+        double pertumbuhanHarian = pendapatanKemarin > 0
+                ? Math.round(((double) (pendapatanHariIni - pendapatanKemarin) / pendapatanKemarin) * 1000.0) / 10.0
+                : (pendapatanHariIni > 0 ? 100.0 : 0.0);
+
+        // Tren riil reservasi 7 hari terakhir dari database MySQL PBO_warlok
+        LocalDate todayWib = LocalDate.now(ZoneId.of("Asia/Jakarta"));
+        DateTimeFormatter shortDateFmt = DateTimeFormatter.ofPattern("dd MMM", new Locale("id", "ID"));
+        List<Map<String, Object>> trendHarian = new ArrayList<>();
+        int maxCount = 0;
+        int totalReservasi7Hari = 0;
+
+        for (int i = 6; i >= 0; i--) {
+            LocalDate day = todayWib.minusDays(i);
+            int cnt = service.getReservasiDAO().countCreatedOnDateByStore(store.getId(), day);
+            if (cnt > maxCount) {
+                maxCount = cnt;
+            }
+            totalReservasi7Hari += cnt;
+
+            Map<String, Object> entry = new HashMap<>();
+            entry.put("label", getDayLabelId(day.getDayOfWeek()));
+            entry.put("day_name", getDayFullNameId(day.getDayOfWeek()));
+            entry.put("date", day.format(shortDateFmt));
+            entry.put("count", cnt);
+            trendHarian.add(entry);
+        }
+
+        String peakDayName = "-";
+        for (Map<String, Object> entry : trendHarian) {
+            int cnt = (Integer) entry.get("count");
+            int heightPct = maxCount > 0 ? Math.max(12, Math.round((cnt * 92.0f) / maxCount)) : 12;
+            boolean isPeak = maxCount > 0 && cnt == maxCount;
+            entry.put("height_pct", heightPct);
+            entry.put("is_peak", isPeak);
+            if (isPeak) {
+                peakDayName = entry.get("day_name") + " (" + cnt + " reservasi)";
+            }
+        }
 
         List<Reservasi> antreanReservasi = service.getReservasiDAO().findActiveByStoreId(store.getId());
         long estimasiAntrean = 0;
@@ -114,6 +160,10 @@ public class MerchantServlet extends BaseWarlokServlet {
         request.setAttribute("store", store);
         request.setAttribute("omzetSelesai", omzetSelesai);
         request.setAttribute("pendapatanHariIni", pendapatanHariIni);
+        request.setAttribute("pertumbuhanHarian", pertumbuhanHarian);
+        request.setAttribute("trendHarian", trendHarian);
+        request.setAttribute("totalReservasi7Hari", totalReservasi7Hari);
+        request.setAttribute("peakDayName", peakDayName);
         request.setAttribute("antreanReservasi", antreanReservasi);
         request.setAttribute("estimasiAntrean", estimasiAntrean);
         request.setAttribute("stokUrgent", stokUrgent);
@@ -407,7 +457,9 @@ public class MerchantServlet extends BaseWarlokServlet {
         String nomorLegalitas = request.getParameter("nomor_legalitas");
         String alamatKoordinat = request.getParameter("alamat_koordinat");
         String fotoUrl = request.getParameter("foto_profil_url");
+        String currentPassword = request.getParameter("current_password");
         String passwordBaru = request.getParameter("password_baru");
+        String passwordConfirm = request.getParameter("password_baru_confirmation");
 
         if (name == null || name.trim().isEmpty() || email == null || !email.contains("@")
                 || nomorLegalitas == null || nomorLegalitas.trim().isEmpty()
@@ -434,9 +486,22 @@ public class MerchantServlet extends BaseWarlokServlet {
             fotoProfil = fotoUrl.trim();
         }
 
+        boolean emailChanged = !email.trim().equalsIgnoreCase(merchant.getEmail());
         boolean gantiPassword = passwordBaru != null && !passwordBaru.trim().isEmpty();
-        if (gantiPassword && passwordBaru.trim().length() < 6) {
-            throw new ValidasiException("Password baru minimal harus 6 karakter.");
+        if (emailChanged || gantiPassword) {
+            User fresh = service.getUserDAO().findById(merchant.getId());
+            if (fresh == null || currentPassword == null || currentPassword.isEmpty()
+                    || !PasswordUtil.verifyPassword(currentPassword, fresh.getPassword())) {
+                throw new ValidasiException("Password saat ini wajib diisi dengan benar untuk mengganti email atau password.");
+            }
+        }
+        if (gantiPassword) {
+            if (passwordBaru.trim().length() < 8) {
+                throw new ValidasiException("Password baru minimal harus 8 karakter.");
+            }
+            if (passwordConfirm == null || !passwordBaru.equals(passwordConfirm)) {
+                throw new ValidasiException("Konfirmasi password baru tidak cocok.");
+            }
         }
 
         merchant.setNama(name.trim());
@@ -467,5 +532,43 @@ public class MerchantServlet extends BaseWarlokServlet {
         request.getSession().setAttribute("loggedUser", refreshed);
         setFlashSuccess(request.getSession(), "Profil, identitas, dan pengaturan akun Merchant berhasil diperbarui.");
         response.sendRedirect(request.getContextPath() + "/merchant/profil");
+    }
+
+    private static String getDayLabelId(DayOfWeek dow) {
+        switch (dow) {
+            case MONDAY:
+                return "SEN";
+            case TUESDAY:
+                return "SEL";
+            case WEDNESDAY:
+                return "RAB";
+            case THURSDAY:
+                return "KAM";
+            case FRIDAY:
+                return "JUM";
+            case SATURDAY:
+                return "SAB";
+            default:
+                return "MIN";
+        }
+    }
+
+    private static String getDayFullNameId(DayOfWeek dow) {
+        switch (dow) {
+            case MONDAY:
+                return "Senin";
+            case TUESDAY:
+                return "Selasa";
+            case WEDNESDAY:
+                return "Rabu";
+            case THURSDAY:
+                return "Kamis";
+            case FRIDAY:
+                return "Jumat";
+            case SATURDAY:
+                return "Sabtu";
+            default:
+                return "Minggu";
+        }
     }
 }
