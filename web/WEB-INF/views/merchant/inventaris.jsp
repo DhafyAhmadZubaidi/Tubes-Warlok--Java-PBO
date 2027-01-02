@@ -113,8 +113,19 @@
             <!-- Pemilih Titik Peta Leaflet Interaktif -->
             <div class="lg:col-span-5 flex flex-col justify-between space-y-3">
                 <div>
-                    <label class="block font-bold mb-1">Klik atau Geser Pin di Peta untuk Menentukan Lokasi Warung</label>
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                        <label class="block font-bold">Klik / Geser Pin di Peta untuk Lokasi Warung</label>
+                        <button type="button" id="btnMerchantGps"
+                                class="px-2.5 py-1 rounded-lg bg-[#fdecea] hover:bg-[#E74C3C] text-[#E74C3C] hover:text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1 1 15 0Z" />
+                            </svg>
+                            <span id="btnMerchantGpsText">Gunakan GPS Device</span>
+                        </button>
+                    </div>
                     <div id="merchantMapPicker" class="border border-gray-300"></div>
+                    <p id="merchantGpsNote" class="text-[11px] text-gray-500 mt-1"></p>
                 </div>
                 <button type="submit" class="w-full py-3 bg-[#2C3E50] hover:bg-slate-700 text-white font-bold rounded-xl cursor-pointer transition">
                     Simpan Jam Kerja &amp; Lokasi Toko
@@ -390,6 +401,46 @@ const CATALOG_BASE_URL = "<%= ctx %>/images/";
         marker.setLatLng(e.latlng);
         syncCoords(e.latlng);
     });
+
+    const gpsBtn = document.getElementById('btnMerchantGps');
+    const gpsBtnText = document.getElementById('btnMerchantGpsText');
+    const gpsNote = document.getElementById('merchantGpsNote');
+    if (gpsBtn) {
+        gpsBtn.addEventListener('click', function () {
+            if (!navigator.geolocation) {
+                if (gpsNote) gpsNote.textContent = 'Browser tidak mendukung Geolocation GPS.';
+                return;
+            }
+            if (!window.isSecureContext) {
+                if (gpsNote) gpsNote.textContent = 'Akses GPS memerlukan localhost atau HTTPS.';
+                return;
+            }
+            if (gpsBtnText) gpsBtnText.textContent = 'Mendeteksi...';
+            if (gpsNote) gpsNote.textContent = 'Mengambil koordinat GPS asli dari device Anda...';
+            navigator.geolocation.getCurrentPosition(
+                function (pos) {
+                    const latlng = L.latLng(pos.coords.latitude, pos.coords.longitude);
+                    marker.setLatLng(latlng);
+                    syncCoords(latlng);
+                    map.flyTo(latlng, 17, { duration: 0.6 });
+                    if (gpsBtnText) gpsBtnText.textContent = 'Gunakan GPS Device';
+                    if (gpsNote) {
+                        const acc = Math.round(pos.coords.accuracy || 0);
+                        gpsNote.textContent = 'Koordinat diisi dari GPS asli device (' + latlng.lat.toFixed(6) + ', ' + latlng.lng.toFixed(6) + (acc > 0 ? ', ±' + acc + ' m' : '') + '). Klik Simpan untuk menyimpan.';
+                    }
+                },
+                function (err) {
+                    if (gpsBtnText) gpsBtnText.textContent = 'Gunakan GPS Device';
+                    if (gpsNote) {
+                        gpsNote.textContent = (err && err.code === 1)
+                            ? 'Izin lokasi ditolak browser. Aktifkan izin GPS terlebih dahulu.'
+                            : 'Gagal mengambil lokasi GPS device. Coba lagi atau geser pin secara manual.';
+                    }
+                },
+                { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+            );
+        });
+    }
 })();
 
 function showPreviewImage(src) {

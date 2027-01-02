@@ -55,6 +55,21 @@
         color: #FFFFFF !important;
     }
 
+    .warlok-sidebar {
+        scrollbar-width: thin;
+        scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+    }
+    .warlok-sidebar::-webkit-scrollbar {
+        width: 5px;
+    }
+    .warlok-sidebar::-webkit-scrollbar-track {
+        background: transparent;
+    }
+    .warlok-sidebar::-webkit-scrollbar-thumb {
+        background-color: rgba(148, 163, 184, 0.35);
+        border-radius: 9999px;
+    }
+
     /* ================= DARK MODE GLOBAL THEME ================= */
     html.dark body {
         background-color: #0F172A !important;
