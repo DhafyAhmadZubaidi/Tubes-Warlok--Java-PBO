@@ -1,6 +1,8 @@
 <%@ page contentType="text/html;charset=UTF-8" pageEncoding="UTF-8" %>
+<%@ page import="java.util.Collections" %>
 <%@ page import="java.util.List" %>
 <%@ page import="java.util.Map" %>
+<%@ page import="java.util.Set" %>
 <%@ page import="model.CartItem" %>
 <%@ page import="model.Produk" %>
 <%@ page import="model.Reservasi" %>
@@ -15,6 +17,8 @@
     Integer cartTotalHargaObj = (Integer) request.getAttribute("cartTotalHarga");
     int cartTotalHarga = cartTotalHargaObj != null ? cartTotalHargaObj : 0;
     List<Reservasi> reservations = (List<Reservasi>) request.getAttribute("reservations");
+    Set<Integer> reviewedReservationIds = (Set<Integer>) request.getAttribute("reviewedReservationIds");
+    if (reviewedReservationIds == null) reviewedReservationIds = Collections.emptySet();
     int groupCount = cartGroupedByStore != null ? cartGroupedByStore.size() : 0;
 %>
 <jsp:include page="/WEB-INF/views/partials/layout-top.jsp" />
@@ -340,6 +344,25 @@
                                 Batalkan
                             </button>
                         </form>
+                    </div>
+                <% } else if ("completed".equalsIgnoreCase(res.getStatus())) { %>
+                    <div class="flex flex-wrap gap-2 shrink-0">
+                        <% if (!reviewedReservationIds.contains(res.getId())) { %>
+                            <a href="<%= ctx %>/konsumen/ulasan?reservation_id=<%= res.getId() %>"
+                               class="px-3.5 py-2 rounded-lg badge-amber bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold transition inline-flex items-center gap-1.5">
+                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-3.5 h-3.5 text-amber-500">
+                                    <path fill-rule="evenodd" d="M10.788 3.21c.448-1.077 1.976-1.077 2.424 0l2.082 5.006 5.404.434c1.164.093 1.636 1.545.749 2.305l-4.117 3.527 1.257 5.273c.271 1.136-.964 2.033-1.96 1.425L12 18.354 7.373 21.18c-.996.608-2.231-.29-1.96-1.425l1.257-5.273-4.117-3.527c-.887-.76-.415-2.212.749-2.305l5.404-.434 2.082-5.005Z" clip-rule="evenodd" />
+                                </svg>
+                                <span>Beri Rating</span>
+                            </a>
+                        <% } else { %>
+                            <span class="px-3 py-1.5 rounded-lg badge-emerald bg-emerald-100 text-emerald-800 font-bold inline-flex items-center gap-1">
+                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-3.5 h-3.5">
+                                    <path fill-rule="evenodd" d="M10.788 3.21c.448-1.077 1.976-1.077 2.424 0l2.082 5.006 5.404.434c1.164.093 1.636 1.545.749 2.305l-4.117 3.527 1.257 5.273c.271 1.136-.964 2.033-1.96 1.425L12 18.354 7.373 21.18c-.996.608-2.231-.29-1.96-1.425l1.257-5.273-4.117-3.527c-.887-.76-.415-2.212.749-2.305l5.404-.434 2.082-5.005Z" clip-rule="evenodd" />
+                                </svg>
+                                <span>Sudah Diulas</span>
+                            </span>
+                        <% } %>
                     </div>
                 <% } %>
             </div>

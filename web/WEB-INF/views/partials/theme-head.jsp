@@ -27,7 +27,22 @@
         background-color: #F5F5F5;
         color: #2C3E50;
         -webkit-font-smoothing: antialiased;
+        font-variant-numeric: tabular-nums;
         transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    ::selection {
+        background-color: rgba(231, 76, 60, 0.18);
+        color: #2C3E50;
+    }
+    html.dark ::selection {
+        background-color: rgba(231, 76, 60, 0.35);
+        color: #F8FAFC;
+    }
+
+    a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+        outline: 2px solid #E74C3C;
+        outline-offset: 2px;
     }
 
     .text-\[9px\]  { font-size: 0.58rem !important; }
@@ -36,10 +51,46 @@
 
     .card-bubble {
         background: #FFFFFF;
-        border-radius: 28px;
+        border-radius: 16px;
         border: 1px solid #E2E8F0;
-        box-shadow: 0 4px 20px -2px rgba(44, 62, 80, 0.05);
     }
+
+    .surface-muted {
+        background-color: #F8FAFC;
+        border: 1px solid #E2E8F0;
+    }
+
+    .icon-box-neutral {
+        background-color: #E2E8F0;
+        color: #2C3E50;
+    }
+
+    /* ================= SEMANTIC BADGES (LIGHT & DARK SAFE) ================= */
+    .badge-emerald {
+        background-color: #D1FAE5;
+        color: #065F46;
+    }
+    .badge-amber {
+        background-color: #FEF3C7;
+        color: #92400E;
+    }
+    .badge-blue {
+        background-color: #DBEAFE;
+        color: #1E40AF;
+    }
+    .badge-red {
+        background-color: #FEE2E2;
+        color: #991B1B;
+    }
+    .badge-slate {
+        background-color: #E2E8F0;
+        color: #334155;
+    }
+    .badge-brand {
+        background-color: #FDEAEA;
+        color: #B91C1C;
+    }
+
     .bar-stripes {
         background: repeating-linear-gradient(
             45deg,
@@ -70,6 +121,27 @@
         border-radius: 9999px;
     }
 
+    .warlok-scroll {
+        scrollbar-width: thin;
+        scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
+    }
+    .warlok-scroll::-webkit-scrollbar {
+        width: 6px;
+    }
+    .warlok-scroll::-webkit-scrollbar-track {
+        background: transparent;
+    }
+    .warlok-scroll::-webkit-scrollbar-thumb {
+        background-color: rgba(148, 163, 184, 0.45);
+        border-radius: 9999px;
+    }
+    html.dark .warlok-scroll {
+        scrollbar-color: rgba(100, 116, 139, 0.6) transparent;
+    }
+    html.dark .warlok-scroll::-webkit-scrollbar-thumb {
+        background-color: rgba(100, 116, 139, 0.6);
+    }
+
     /* ================= DARK MODE GLOBAL THEME ================= */
     html.dark body {
         background-color: #0F172A !important;
@@ -86,14 +158,89 @@
     html.dark .card-bubble {
         background-color: #1E293B !important;
         border-color: #334155 !important;
-        box-shadow: 0 6px 24px -4px rgba(0, 0, 0, 0.35);
     }
+    html.dark .surface-muted {
+        background-color: #0F172A !important;
+        border-color: #334155 !important;
+    }
+    html.dark a.surface-muted:hover {
+        background-color: #1E293B !important;
+        border-color: #E74C3C !important;
+    }
+    html.dark .icon-box-neutral {
+        background-color: #334155 !important;
+        color: #F1F5F9 !important;
+    }
+    html.dark .badge-emerald {
+        background-color: rgba(16, 185, 129, 0.2) !important;
+        color: #6EE7B7 !important;
+    }
+    html.dark .badge-amber {
+        background-color: rgba(245, 158, 11, 0.2) !important;
+        color: #FCD34D !important;
+    }
+    html.dark .badge-blue {
+        background-color: rgba(59, 130, 246, 0.2) !important;
+        color: #93C5FD !important;
+    }
+    html.dark .badge-red {
+        background-color: rgba(239, 68, 68, 0.2) !important;
+        color: #FCA5A5 !important;
+    }
+    html.dark .badge-slate {
+        background-color: #334155 !important;
+        color: #CBD5E1 !important;
+    }
+    html.dark .badge-brand {
+        background-color: rgba(231, 76, 60, 0.22) !important;
+        color: #FCA5A5 !important;
+    }
+
     html.dark .bg-slate-50,
     html.dark .bg-slate-50\/70,
     html.dark .bg-slate-50\/80,
     html.dark .bg-slate-100,
     html.dark .bg-gray-100 {
         background-color: #0F172A !important;
+    }
+    html.dark .bg-slate-200,
+    html.dark .bg-gray-200 {
+        background-color: #334155 !important;
+    }
+    html.dark .bg-emerald-100,
+    html.dark .bg-green-100 {
+        background-color: rgba(16, 185, 129, 0.18) !important;
+        color: #6EE7B7 !important;
+    }
+    html.dark .bg-amber-100,
+    html.dark .bg-yellow-100 {
+        background-color: rgba(245, 158, 11, 0.18) !important;
+        color: #FCD34D !important;
+    }
+    html.dark .bg-blue-100,
+    html.dark .bg-indigo-100 {
+        background-color: rgba(59, 130, 246, 0.18) !important;
+        color: #93C5FD !important;
+    }
+    html.dark .bg-red-100 {
+        background-color: rgba(239, 68, 68, 0.18) !important;
+        color: #FCA5A5 !important;
+    }
+    html.dark .text-emerald-700,
+    html.dark .text-green-700 {
+        color: #6EE7B7 !important;
+    }
+    html.dark .text-amber-800,
+    html.dark .text-yellow-800 {
+        color: #FCD34D !important;
+    }
+    html.dark .text-blue-700,
+    html.dark .text-indigo-700 {
+        color: #93C5FD !important;
+    }
+    html.dark .text-red-600,
+    html.dark .text-red-700 {
+        color: #FCA5A5 !important;
     }
     html.dark .text-\[\#2C3E50\] {
         color: #F1F5F9 !important;

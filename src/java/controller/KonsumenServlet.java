@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import javax.servlet.ServletException;
@@ -58,7 +59,7 @@ public class KonsumenServlet extends BaseWarlokServlet {
                 showReservasi(request, response, user);
                 break;
             case "/ulasan":
-                showUlasan(request, response);
+                showUlasan(request, response, user);
                 break;
             case "/profil":
                 request.setAttribute("user", user);
@@ -73,23 +74,119 @@ public class KonsumenServlet extends BaseWarlokServlet {
     private void showDashboard(HttpServletRequest request, HttpServletResponse response, User user)
             throws ServletException, IOException {
         List<Reservasi> reservasiAktif = service.getReservasiDAO().findActiveByUserId(user.getId());
-        List<Reservasi> riwayatReservasi = service.getReservasiDAO().findByUserId(user.getId(), 5);
+        List<Reservasi> riwayatReservasi = service.getReservasiDAO().findHistoryByUserId(user.getId(), 10);
+        int totalRiwayat = service.getReservasiDAO().countHistoryByUserId(user.getId());
         long totalBelanjaSelesai = service.getReservasiDAO().sumCompletedByUser(user.getId());
 
         List<Store> allApprovedStores = service.getStoreDAO().findAllApprovedWithRelations();
+        int totalTokoBuka = 0;
+        Set<String> categories = new LinkedHashSet<>();
+        List<Produk> produkTerdekat = new ArrayList<>();
+        Set<Integer> pickedProductIds = new LinkedHashSet<>();
+
+        for (Store st : allApprovedStores) {
+            if (st.isOperatingNow()) {
+                totalTokoBuka++;
+            }
+            for (Produk p : st.getDaftarProduk()) {
+                if (p.isAktif() && p.getKategori() != null && !p.getKategori().trim().isEmpty() && categories.size() < 6) {
+                    categories.add(p.getKategori().trim());
+                }
+            }
+        }
+
+        // Pass 1: ambil 1 produk siap per warung yang sedang buka agar variasi toko merata
+        for (Store st : allApprovedStores) {
+            if (produkTerdekat.size() >= 4) {
+                break;
+            }
+            if (!st.isOperatingNow()) {
+                continue;
+            }
+            for (Produk p : st.getDaftarProduk()) {
+                if (p.isAktif() && p.getStok() > 0) {
+                    produkTerdekat.add(p);
+                    pickedProductIds.add(p.getId());
+                    break;
+                }
+            }
+        }
+        // Pass 2: lengkapi hingga 4 dari produk siap lain di warung yang sedang buka
+        if (produkTerdekat.size() < 4) {
+            for (Store st : allApprovedStores) {
+                if (!st.isOperatingNow()) {
+                    continue;
+                }
+                for (Produk p : st.getDaftarProduk()) {
+                    if (produkTerdekat.size() >= 4) {
+                        break;
+                    }
+                    if (p.isAktif() && p.getStok() > 0 && pickedProductIds.add(p.getId())) {
+                        produkTerdekat.add(p);
+                    }
+                }
+            }
+        }
+        // Pass 3: fallback jika di luar jam operasional agar grid tetap terisi
+        if (produkTerdekat.size() < 4) {
+            for (Store st : allApprovedStores) {
+                for (Produk p : st.getDaftarProduk()) {
+                    if (produkTerdekat.size() >= 4) {
+                        break;
+                    }
+                    if (p.isAktif() && p.getStok() > 0 && pickedProductIds.add(p.getId())) {
+                        produkTerdekat.add(p);
+                    }
+                }
+            }
+        }
+
         List<Store> tokoTerdekat = allApprovedStores.size() > 4
                 ? new ArrayList<>(allApprovedStores.subList(0, 4))
                 : allApprovedStores;
 
-        List<Ulasan> ulasanTerbaru = service.getUlasanDAO().findFiltered(null, 4);
+        List<Ulasan> ulasanTerbaru = service.getUlasanDAO().findFiltered(null, 3);
+        Set<Integer> reviewedReservationIds = service.getUlasanDAO().findReviewedReservationIdsByUser(user.getId());
 
         request.setAttribute("user", user);
         request.setAttribute("reservasiAktif", reservasiAktif);
         request.setAttribute("riwayatReservasi", riwayatReservasi);
+        request.setAttribute("totalRiwayat", totalRiwayat);
         request.setAttribute("totalBelanjaSelesai", totalBelanjaSelesai);
         request.setAttribute("tokoTerdekat", tokoTerdekat);
+        request.setAttribute("semuaTokoJson", serializeStoresForGps(allApprovedStores));
+        request.setAttribute("totalTokoBuka", totalTokoBuka);
+        request.setAttribute("categories", categories);
+        request.setAttribute("produkTerdekat", produkTerdekat);
         request.setAttribute("ulasanTerbaru", ulasanTerbaru);
+        request.setAttribute("reviewedReservationIds", reviewedReservationIds);
         forwardView(request, response, "konsumen/dashboard.jsp", "konsumen.dashboard");
+    }
+
+    private String serializeStoresForGps(List<Store> stores) {
+        StringBuilder sb = new StringBuilder("[");
+        if (stores != null) {
+            for (int i = 0; i < stores.size(); i++) {
+                if (i > 0) {
+                    sb.append(",");
+                }
+                Store st = stores.get(i);
+                sb.append("{")
+                        .append("\"id\":").append(st.getId()).append(",")
+                        .append("\"nama\":").append(JsonUtil.quote(st.getNama())).append(",")
+                        .append("\"lat\":").append(String.format(Locale.US, "%.7f", st.getLatitude())).append(",")
+                        .append("\"lng\":").append(String.format(Locale.US, "%.7f", st.getLongitude())).append(",")
+                        .append("\"jarakDefault\":").append(st.getJarakMeter()).append(",")
+                        .append("\"readyCount\":").append(st.countReadyProducts()).append(",")
+                        .append("\"jamKerja\":").append(JsonUtil.quote(st.getJamKerjaLabel())).append(",")
+                        .append("\"hasReviews\":").append(st.hasReviews()).append(",")
+                        .append("\"ratingDisplay\":").append(JsonUtil.quote(st.getRatingDisplay())).append(",")
+                        .append("\"isOpen\":").append(st.isOperatingNow())
+                        .append("}");
+            }
+        }
+        sb.append("]");
+        return sb.toString();
     }
 
     private void showShowcase(HttpServletRequest request, HttpServletResponse response, User user)
@@ -162,6 +259,7 @@ public class KonsumenServlet extends BaseWarlokServlet {
         }
 
         List<Reservasi> reservations = service.getReservasiDAO().findByUserId(user.getId(), 0);
+        Set<Integer> reviewedReservationIds = service.getUlasanDAO().findReviewedReservationIdsByUser(user.getId());
 
         request.setAttribute("navCartQty", cartTotalQty);
         request.setAttribute("cartItems", cartItems);
@@ -169,12 +267,27 @@ public class KonsumenServlet extends BaseWarlokServlet {
         request.setAttribute("cartTotalQty", cartTotalQty);
         request.setAttribute("cartTotalHarga", cartTotalHarga);
         request.setAttribute("reservations", reservations);
+        request.setAttribute("reviewedReservationIds", reviewedReservationIds);
         forwardView(request, response, "konsumen/reservasi.jsp", "konsumen.reservasi");
     }
 
-    private void showUlasan(HttpServletRequest request, HttpServletResponse response)
+    private void showUlasan(HttpServletRequest request, HttpServletResponse response, User user)
             throws ServletException, IOException {
         int selectedStoreId = parseIntOrDefault(request.getParameter("store_id"), 0);
+        int selectedReservationId = parseIntOrDefault(request.getParameter("reservation_id"), 0);
+
+        Set<Integer> reviewedReservationIds = service.getUlasanDAO().findReviewedReservationIdsByUser(user.getId());
+        List<Reservasi> completedHistory = service.getReservasiDAO().findHistoryByUserId(user.getId(), 30);
+        List<Reservasi> unreviewedTransactions = new ArrayList<>();
+        for (Reservasi r : completedHistory) {
+            if ("completed".equalsIgnoreCase(r.getStatus()) && !reviewedReservationIds.contains(r.getId())) {
+                unreviewedTransactions.add(r);
+                if (selectedReservationId == r.getId() && selectedStoreId == 0) {
+                    selectedStoreId = r.getStoreId();
+                }
+            }
+        }
+
         Integer filterStore = selectedStoreId > 0 ? selectedStoreId : null;
 
         List<Store> stores = service.getStoreDAO().findAllApprovedWithRelations();
@@ -185,6 +298,8 @@ public class KonsumenServlet extends BaseWarlokServlet {
         request.setAttribute("productsForVote", productsForVote);
         request.setAttribute("reviews", reviews);
         request.setAttribute("selectedStoreId", selectedStoreId);
+        request.setAttribute("selectedReservationId", selectedReservationId);
+        request.setAttribute("unreviewedTransactions", unreviewedTransactions);
         forwardView(request, response, "konsumen/ulasan.jsp", "konsumen.ulasan");
     }
 
@@ -389,22 +504,103 @@ public class KonsumenServlet extends BaseWarlokServlet {
 
     private void handleStoreUlasan(HttpServletRequest request, HttpServletResponse response, User user)
             throws Exception {
-        int storeId = parseIntRequired(request.getParameter("store_id"), "Warung");
-        int rating = parseIntRequired(request.getParameter("rating"), "Rating");
+        int reservationId = parseIntOrDefault(request.getParameter("reservation_id"), 0);
+        String ratingTarget = request.getParameter("rating_target");
+        if (ratingTarget == null || ratingTarget.trim().isEmpty()) {
+            ratingTarget = "toko_produk";
+        }
         String statusAkurasi = request.getParameter("status_akurasi");
-        String komentar = request.getParameter("komentar");
+        String[] rawTags = request.getParameterValues("review_tags");
+        Set<String> selectedTags = new LinkedHashSet<>();
+        if (rawTags != null) {
+            for (String tag : rawTags) {
+                if (tag != null && !tag.trim().isEmpty()) {
+                    selectedTags.add(tag.trim());
+                }
+            }
+        }
+        String rawKomentar = request.getParameter("komentar");
+        String komentarBersih = rawKomentar != null ? rawKomentar.trim() : "";
+        String finalKomentar;
+        if (!selectedTags.isEmpty() && !komentarBersih.isEmpty()) {
+            finalKomentar = String.join(", ", selectedTags) + " — " + komentarBersih;
+        } else if (!selectedTags.isEmpty()) {
+            finalKomentar = String.join(", ", selectedTags);
+        } else {
+            finalKomentar = komentarBersih;
+        }
+        if (finalKomentar.isEmpty()) {
+            throw new ValidasiException("Pilih minimal 1 tag checkbox penilaian atau tulis ulasan singkat.");
+        }
+        String redirectTo = request.getParameter("redirect_to");
 
         Ulasan ulasan = new Ulasan();
         ulasan.setUserId(user.getId());
-        ulasan.setStoreId(storeId);
-        ulasan.setRating(rating);
         ulasan.setStatusAkurasi(statusAkurasi != null ? statusAkurasi.trim() : "");
-        ulasan.setKomentar(komentar != null ? komentar.trim() : "");
-        ulasan.validasi();
+        ulasan.setKomentar(finalKomentar);
 
+        String kodeTransaksi = null;
+        if (reservationId > 0) {
+            Reservasi res = service.getReservasiDAO().findById(reservationId);
+            if (res == null || res.getUserId() != user.getId()) {
+                throw new ValidasiException("Riwayat transaksi tidak ditemukan untuk akun Anda.");
+            }
+            if (!"completed".equalsIgnoreCase(res.getStatus())) {
+                throw new ValidasiException("Hanya transaksi yang sudah selesai diambil yang dapat diberi rating.");
+            }
+            if (service.getUlasanDAO().findByReservationId(reservationId) != null) {
+                throw new ValidasiException("Transaksi " + res.getKodeReservasi() + " sudah pernah diberi ulasan.");
+            }
+
+            ulasan.setReservationId(res.getId());
+            ulasan.setStoreId(res.getStoreId());
+            ulasan.setProductId(res.getProductId() > 0 ? res.getProductId() : null);
+            kodeTransaksi = res.getKodeReservasi();
+
+            int ratingToko = parseIntOrDefault(request.getParameter("rating"), 0);
+            int ratingProduk = parseIntOrDefault(request.getParameter("rating_produk"), 0);
+
+            if ("toko".equalsIgnoreCase(ratingTarget)) {
+                if (ratingToko < 1 || ratingToko > 5) {
+                    throw new ValidasiException("Rating pelayanan toko harus bernilai 1 sampai 5.");
+                }
+                ulasan.setRating(ratingToko);
+                ulasan.setRatingProduk(null);
+            } else if ("produk".equalsIgnoreCase(ratingTarget)) {
+                if (ratingProduk < 1 || ratingProduk > 5) {
+                    throw new ValidasiException("Rating kualitas produk harus bernilai 1 sampai 5.");
+                }
+                ulasan.setRating(ratingProduk);
+                ulasan.setRatingProduk(ratingProduk);
+            } else {
+                if (ratingToko < 1 || ratingToko > 5) {
+                    throw new ValidasiException("Rating pelayanan toko harus bernilai 1 sampai 5.");
+                }
+                ulasan.setRating(ratingToko);
+                ulasan.setRatingProduk((ratingProduk >= 1 && ratingProduk <= 5) ? ratingProduk : ratingToko);
+            }
+        } else {
+            int storeId = parseIntRequired(request.getParameter("store_id"), "Warung");
+            int rating = parseIntRequired(request.getParameter("rating"), "Rating");
+            ulasan.setStoreId(storeId);
+            ulasan.setRating(rating);
+        }
+
+        ulasan.validasi();
         service.getUlasanDAO().insert(ulasan);
-        setFlashSuccess(request.getSession(), "Ulasan pelayanan toko dan laporan akurasi stok berhasil dikirim.");
-        response.sendRedirect(request.getContextPath() + "/konsumen/ulasan");
+
+        String successMsg = kodeTransaksi != null
+                ? "Terima kasih! Rating & ulasan untuk transaksi " + kodeTransaksi + " berhasil dikirim."
+                : "Ulasan pelayanan toko dan laporan akurasi stok berhasil dikirim.";
+        setFlashSuccess(request.getSession(), successMsg);
+
+        if ("dashboard".equalsIgnoreCase(redirectTo)) {
+            response.sendRedirect(request.getContextPath() + "/konsumen/dashboard");
+        } else if ("reservasi".equalsIgnoreCase(redirectTo)) {
+            response.sendRedirect(request.getContextPath() + "/konsumen/reservasi");
+        } else {
+            response.sendRedirect(request.getContextPath() + "/konsumen/ulasan");
+        }
     }
 
     private void handleVoteProduk(HttpServletRequest request, HttpServletResponse response)

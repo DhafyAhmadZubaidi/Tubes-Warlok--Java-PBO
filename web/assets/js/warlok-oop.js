@@ -57,6 +57,7 @@
             this.syncThemeIcons();
             this.startLiveClock();
             this.initProfileDropdown();
+            this.initMobileSidebar();
             this.initTwoStepVerification();
         }
 
@@ -116,14 +117,54 @@
             if (profileBtn && profileMenu) {
                 profileBtn.addEventListener("click", (e) => {
                     e.stopPropagation();
-                    profileMenu.classList.toggle("hidden");
+                    const isHidden = profileMenu.classList.toggle("hidden");
+                    profileBtn.setAttribute("aria-expanded", String(!isHidden));
+                });
+                profileMenu.querySelectorAll("[data-set-font]").forEach((btn) => {
+                    btn.addEventListener("click", (e) => e.stopPropagation());
                 });
                 document.addEventListener("click", (e) => {
                     if (!profileMenu.contains(e.target) && !profileBtn.contains(e.target)) {
                         profileMenu.classList.add("hidden");
+                        profileBtn.setAttribute("aria-expanded", "false");
+                    }
+                });
+                document.addEventListener("keydown", (e) => {
+                    if (e.key === "Escape" && !profileMenu.classList.contains("hidden")) {
+                        profileMenu.classList.add("hidden");
+                        profileBtn.setAttribute("aria-expanded", "false");
                     }
                 });
             }
+        }
+
+        initMobileSidebar() {
+            const sidebar = document.getElementById("warlokSidebar");
+            const backdrop = document.getElementById("sidebarBackdrop");
+            const toggleBtn = document.getElementById("sidebarToggleBtn");
+            if (!sidebar || !backdrop) return;
+
+            this.toggleSidebar = (forceOpen) => {
+                const currentlyClosed = sidebar.classList.contains("-translate-x-full");
+                const open = typeof forceOpen === "boolean" ? forceOpen : currentlyClosed;
+                sidebar.classList.toggle("-translate-x-full", !open);
+                backdrop.classList.toggle("hidden", !open);
+                if (toggleBtn) toggleBtn.setAttribute("aria-expanded", String(open));
+                document.body.classList.toggle("overflow-hidden", open && window.innerWidth < 1024);
+            };
+
+            backdrop.addEventListener("click", () => this.toggleSidebar(false));
+            document.addEventListener("keydown", (e) => {
+                if (e.key === "Escape" && window.innerWidth < 1024 && !sidebar.classList.contains("-translate-x-full")) {
+                    this.toggleSidebar(false);
+                }
+            });
+            window.addEventListener("resize", () => {
+                if (window.innerWidth >= 1024) {
+                    backdrop.classList.add("hidden");
+                    document.body.classList.remove("overflow-hidden");
+                }
+            });
         }
 
         openBantuanModal() {
@@ -231,6 +272,9 @@
     window.setWarlokFontSize = (s) => themeCtrl.setFontSize(s);
     window.toggleWarlokDarkMode = () => themeCtrl.toggleDarkMode();
     window.openBantuanWarung = () => themeCtrl.openBantuanModal();
+    window.toggleWarlokSidebar = (open) => {
+        if (themeCtrl.toggleSidebar) themeCtrl.toggleSidebar(open);
+    };
     window.warlokConfirm2Step = (opts) => {
         if (themeCtrl.openConfirmModal) themeCtrl.openConfirmModal(opts);
     };

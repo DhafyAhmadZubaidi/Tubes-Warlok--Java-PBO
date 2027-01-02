@@ -294,23 +294,23 @@
                                 <p class="text-[11px] text-gray-400"><%= FormatUtil.esc(p.getKategori()) %> &bull; <%= FormatUtil.esc(p.getSatuan()) %></p>
                             </td>
                             <td class="py-3.5 px-2 font-bold">Rp <%= FormatUtil.rupiahNumber(p.getHarga()) %></td>
-                            <td class="py-3.5 px-2 font-bold <%= p.getStok() == 0 ? "text-gray-400" : (p.isPerluRestock() ? "text-[#E74C3C]" : "text-[#2C3E50]") %>">
+                            <td class="py-3.5 px-2 font-bold <%= p.getStok() == 0 ? "text-red-600" : (p.isPerluRestock() ? "text-amber-600" : "text-[#2C3E50]") %>">
                                 <%= p.getStok() %> (Min: <%= p.getStokMinimum() %>)
                             </td>
                             <td class="py-3.5 px-2">
                                 <% if (p.getStok() == 0) { %>
                                     <span class="inline-flex items-center gap-1 <%= p.getBadgeStyle() %> font-bold px-2.5 py-1 rounded">
-                                        <span class="w-1.5 h-1.5 rounded-full bg-gray-600"></span>
+                                        <span class="w-1.5 h-1.5 rounded-full bg-red-600"></span>
                                         <span><%= p.getStatusStok() %></span>
                                     </span>
                                 <% } else if (p.isPerluRestock()) { %>
                                     <span class="inline-flex items-center gap-1 <%= p.getBadgeStyle() %> font-bold px-2.5 py-1 rounded">
-                                        <span class="w-1.5 h-1.5 rounded-full bg-[#E74C3C]"></span>
+                                        <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
                                         <span><%= p.getStatusStok() %></span>
                                     </span>
                                 <% } else { %>
                                     <span class="inline-flex items-center gap-1 <%= p.getBadgeStyle() %> font-bold px-2.5 py-1 rounded">
-                                        <span class="w-1.5 h-1.5 rounded-full bg-green-600"></span>
+                                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
                                         <span><%= p.getStatusStok() %></span>
                                     </span>
                                 <% } %>

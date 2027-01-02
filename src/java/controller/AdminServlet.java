@@ -16,6 +16,7 @@ import javax.servlet.http.HttpServletResponse;
 import model.Store;
 import model.Ulasan;
 import model.User;
+import util.FormatUtil;
 
 /**
  * Controller Servlet khusus role Administrator (/admin/dashboard & /admin/verifikasi).
@@ -47,14 +48,20 @@ public class AdminServlet extends BaseWarlokServlet {
     private void showDashboard(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
         Map<String, Integer> stats = service.getAdminEcosystemStats();
-        List<User> penggunaTerbaru = service.getUserDAO().findLatestNonAdminUsers(5);
-        List<Ulasan> ulasanLaporan = service.getUlasanDAO().findFiltered(null, 4);
-        List<Store> tokoTerdaftar = service.getStoreDAO().findLatestWithOwner(5);
+        long[] gmv = service.getAdminEcosystemGmv();
+        List<User> penggunaTerbaru = service.getUserDAO().findLatestNonAdminUsers(6);
+        List<Ulasan> ulasanLaporan = service.getUlasanDAO().findInaccuratePrioritized(6);
+        List<Store> tokoTerdaftar = service.getStoreDAO().findLatestWithOwner(6);
+        List<Map<String, Object>> trend7Hari = service.getReservasiDAO().getDailyGlobalTrend(7);
 
         request.setAttribute("stats", stats);
+        request.setAttribute("totalGmv", gmv[0]);
+        request.setAttribute("todayGmv", gmv[1]);
         request.setAttribute("penggunaTerbaru", penggunaTerbaru);
         request.setAttribute("ulasanLaporan", ulasanLaporan);
         request.setAttribute("tokoTerdaftar", tokoTerdaftar);
+        request.setAttribute("trend7HariJson", serializeTrendSeries(trend7Hari));
+        request.setAttribute("lastLoadedWib", FormatUtil.nowTimeWib());
         forwardView(request, response, "admin/dashboard.jsp", "admin.dashboard");
     }
 

@@ -162,11 +162,31 @@ public class WarlokService {
 
     public Map<String, Integer> getAdminEcosystemStats() {
         Map<String, Integer> stats = userDAO.getUserStats();
+        Map<String, Integer> globalCounts = reservasiDAO.getGlobalStatusCounts();
+        List<Store> approvedStores = storeDAO.findAllApprovedWithRelations();
+        int tokoBeroperasi = 0;
+        for (Store st : approvedStores) {
+            if (st.isOperatingNow()) {
+                tokoBeroperasi++;
+            }
+        }
+        stats.put("total_store", storeDAO.countAll());
         stats.put("total_produk", produkDAO.countAll());
         stats.put("total_reservasi", reservasiDAO.countAll());
         stats.put("reservasi_aktif", reservasiDAO.countActiveAll());
+        stats.put("reservasi_selesai", globalCounts.getOrDefault("completed", 0));
+        stats.put("reservasi_gagal", globalCounts.getOrDefault("rejected", 0) + globalCounts.getOrDefault("cancelled", 0));
         stats.put("total_ulasan", ulasanDAO.countAll());
+        stats.put("ulasan_tidak_akurat", ulasanDAO.countInaccurate());
+        stats.put("toko_beroperasi", tokoBeroperasi);
         return stats;
+    }
+
+    public long[] getAdminEcosystemGmv() {
+        return new long[]{
+            reservasiDAO.sumCompletedGmvAll(),
+            reservasiDAO.sumCompletedGmvToday()
+        };
     }
 
     public Store ensureMerchantStore(User merchant) throws SQLException {

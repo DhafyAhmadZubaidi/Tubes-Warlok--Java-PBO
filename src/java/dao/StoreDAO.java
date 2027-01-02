@@ -198,8 +198,13 @@ public class StoreDAO implements CrudRepository<Store> {
         return new ArrayList<>(storeMap.values());
     }
 
+    public int countAll() {
+        return JDBC.executeScalarInt("SELECT COUNT(*) FROM stores");
+    }
+
     public List<Store> findLatestWithOwner(int limit) {
         List<Store> list = new ArrayList<>();
+        Map<Integer, Store> byId = new LinkedHashMap<>();
         String sql = "SELECT s.*, u.name AS owner_name, u.username AS owner_username, u.email AS owner_email, u.status_verifikasi "
                 + "FROM stores s JOIN users u ON u.id = s.user_id ORDER BY s.id DESC LIMIT ?";
         try (JDBC db = new JDBC();
@@ -216,6 +221,37 @@ public class StoreDAO implements CrudRepository<Store> {
                     owner.setStatusVerifikasi(rs.getString("status_verifikasi"));
                     s.setPemilik(owner);
                     list.add(s);
+                    byId.put(s.getId(), s);
+                }
+            }
+            if (!byId.isEmpty()) {
+                StringBuilder placeholders = new StringBuilder();
+                int idx = 0;
+                for (int i = 0; i < byId.size(); i++) {
+                    if (i > 0) {
+                        placeholders.append(",");
+                    }
+                    placeholders.append("?");
+                }
+                String revSql = "SELECT id, store_id, rating, status_akurasi FROM reviews WHERE store_id IN ("
+                        + placeholders + ")";
+                try (PreparedStatement psRev = db.getConnection().prepareStatement(revSql)) {
+                    for (Integer storeId : byId.keySet()) {
+                        psRev.setInt(++idx, storeId);
+                    }
+                    try (ResultSet rsRev = psRev.executeQuery()) {
+                        while (rsRev.next()) {
+                            Store target = byId.get(rsRev.getInt("store_id"));
+                            if (target != null) {
+                                Ulasan rev = new Ulasan();
+                                rev.setId(rsRev.getInt("id"));
+                                rev.setStoreId(rsRev.getInt("store_id"));
+                                rev.setRating(rsRev.getInt("rating"));
+                                rev.setStatusAkurasi(rsRev.getString("status_akurasi"));
+                                target.getDaftarUlasan().add(rev);
+                            }
+                        }
+                    }
                 }
             }
         } catch (SQLException e) {
@@ -287,6 +323,16 @@ public class StoreDAO implements CrudRepository<Store> {
         }
         Store updated = findById(storeId);
         return updated != null && updated.isBuka();
+    }
+
+    public boolean updateTargetBulanan(int storeId, long targetBulanan) throws SQLException {
+        String sql = "UPDATE stores SET target_bulanan = ?, updated_at = NOW() WHERE id = ?";
+        try (JDBC db = new JDBC();
+             PreparedStatement ps = db.getConnection().prepareStatement(sql)) {
+            ps.setLong(1, targetBulanan);
+            ps.setInt(2, storeId);
+            return ps.executeUpdate() > 0;
+        }
     }
 
     @Override

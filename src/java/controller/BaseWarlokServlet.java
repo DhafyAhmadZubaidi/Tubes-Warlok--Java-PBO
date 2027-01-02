@@ -4,6 +4,7 @@ import exception.ValidasiException;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.List;
+import java.util.Map;
 import javax.servlet.ServletException;
 import javax.servlet.http.HttpServlet;
 import javax.servlet.http.HttpServletRequest;
@@ -12,6 +13,7 @@ import javax.servlet.http.HttpSession;
 import model.JsonSerializable;
 import model.User;
 import service.WarlokService;
+import util.JsonUtil;
 
 /**
  * Abstract Base Controller Servlet yang menyediakan utilitas autentikasi session,
@@ -130,6 +132,26 @@ public abstract class BaseWarlokServlet extends HttpServlet {
                     sb.append(",");
                 }
                 sb.append(items.get(i).toJson(contextPath));
+            }
+        }
+        sb.append("]");
+        return sb.toString();
+    }
+
+    protected String serializeTrendSeries(List<Map<String, Object>> series) {
+        StringBuilder sb = new StringBuilder("[");
+        if (series != null) {
+            for (int i = 0; i < series.size(); i++) {
+                if (i > 0) {
+                    sb.append(",");
+                }
+                Map<String, Object> pt = series.get(i);
+                sb.append("{")
+                        .append("\"label\":").append(JsonUtil.quote(String.valueOf(pt.get("label")))).append(",")
+                        .append("\"dateLabel\":").append(JsonUtil.quote(String.valueOf(pt.get("dateLabel")))).append(",")
+                        .append("\"orders\":").append(pt.get("orders")).append(",")
+                        .append("\"revenue\":").append(pt.get("revenue"))
+                        .append("}");
             }
         }
         sb.append("]");

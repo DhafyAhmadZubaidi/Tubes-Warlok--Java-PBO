@@ -88,12 +88,12 @@ public class Produk extends BaseEntity implements StokMonitor, JsonSerializable 
     @Override
     public String getBadgeStyle() {
         if (stok == 0) {
-            return "bg-gray-200 text-gray-700";
+            return "badge-red bg-red-100 text-red-700";
         }
         if (stok <= stokMinimum) {
-            return "bg-red-100 text-[#E74C3C]";
+            return "badge-amber bg-amber-100 text-amber-800";
         }
-        return "bg-green-100 text-green-700";
+        return "badge-emerald bg-emerald-100 text-emerald-800";
     }
 
     @Override

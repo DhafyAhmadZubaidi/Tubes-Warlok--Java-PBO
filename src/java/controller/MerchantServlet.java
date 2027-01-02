@@ -17,6 +17,7 @@ import model.Store;
 import model.Ulasan;
 import model.User;
 import util.FileUploadUtil;
+import util.JsonUtil;
 import util.PasswordUtil;
 
 /**
@@ -78,13 +79,31 @@ public class MerchantServlet extends BaseWarlokServlet {
 
     private void showDashboard(HttpServletRequest request, HttpServletResponse response, Store store)
             throws ServletException, IOException {
+        store.setDaftarUlasan(service.getUlasanDAO().findFiltered(store.getId(), 0));
+        int[] productCounts = service.getProdukDAO().getProductStatusCountsByStore(store.getId());
+
+        long omzetBulanIni = service.getReservasiDAO().sumCompletedByStoreThisMonth(store.getId());
         long omzetSelesai = service.getReservasiDAO().sumCompletedByStore(store.getId(), false);
         long pendapatanHariIni = service.getReservasiDAO().sumCompletedByStore(store.getId(), true);
+        long pendapatanKemarin = service.getReservasiDAO().sumCompletedByStoreYesterday(store.getId());
 
         List<Reservasi> antreanReservasi = service.getReservasiDAO().findActiveByStoreId(store.getId());
         long estimasiAntrean = 0;
         for (Reservasi r : antreanReservasi) {
             estimasiAntrean += r.getTotalHarga();
+        }
+
+        Map<String, Integer> counts = service.getReservasiDAO().getCountsByStore(store.getId());
+        int unrepliedReviews = service.getUlasanDAO().countUnrepliedByStore(store.getId());
+
+        List<Map<String, Object>> trend7Hari = service.getReservasiDAO().getDailyReservationTrendByStore(store.getId(), 7);
+        List<Map<String, Object>> trend6Bulan = service.getReservasiDAO().getMonthlyReservationTrendByStore(store.getId(), 6);
+
+        List<Map<String, Object>> topProducts = service.getReservasiDAO().findTopSellingProductsByStore(store.getId(), 3, true);
+        String topProductsPeriod = "Bulan Ini";
+        if (topProducts.isEmpty()) {
+            topProducts = service.getReservasiDAO().findTopSellingProductsByStore(store.getId(), 3, false);
+            topProductsPeriod = "Keseluruhan";
         }
 
         List<Produk> stokUrgent = service.getProdukDAO().findUrgentByStoreId(store.getId());
@@ -96,8 +115,17 @@ public class MerchantServlet extends BaseWarlokServlet {
         int skorAkurasi = totalVotes > 0 ? (int) Math.round((votes[0] * 100.0) / totalVotes) : 100;
 
         request.setAttribute("store", store);
+        request.setAttribute("productCounts", productCounts);
+        request.setAttribute("topProducts", topProducts);
+        request.setAttribute("topProductsPeriod", topProductsPeriod);
+        request.setAttribute("omzetBulanIni", omzetBulanIni);
         request.setAttribute("omzetSelesai", omzetSelesai);
         request.setAttribute("pendapatanHariIni", pendapatanHariIni);
+        request.setAttribute("pendapatanKemarin", pendapatanKemarin);
+        request.setAttribute("counts", counts);
+        request.setAttribute("unrepliedReviews", unrepliedReviews);
+        request.setAttribute("trend7HariJson", serializeTrendSeries(trend7Hari));
+        request.setAttribute("trend6BulanJson", serializeTrendSeries(trend6Bulan));
         request.setAttribute("antreanReservasi", antreanReservasi);
         request.setAttribute("estimasiAntrean", estimasiAntrean);
         request.setAttribute("stokUrgent", stokUrgent);
@@ -179,6 +207,12 @@ public class MerchantServlet extends BaseWarlokServlet {
                     redirectBackOr(request, response, "/merchant/dashboard");
                     return;
                 }
+                case "/dashboard/target":
+                    handleUpdateTarget(request, response, store);
+                    return;
+                case "/dashboard/restock":
+                    handleQuickRestock(request, response, store);
+                    return;
                 case "/kelola-toko/operasional":
                     handleUpdateOperasional(request, response, store);
                     return;
@@ -210,6 +244,46 @@ public class MerchantServlet extends BaseWarlokServlet {
             setFlashError(request.getSession(), "Terjadi kesalahan: " + e.getMessage());
             redirectBackOr(request, response, "/merchant/dashboard");
         }
+    }
+
+    private void handleUpdateTarget(HttpServletRequest request, HttpServletResponse response, Store store)
+            throws Exception {
+        String raw = request.getParameter("target_bulanan");
+        if (raw == null || raw.trim().isEmpty()) {
+            throw new ValidasiException("Target penjualan bulanan wajib diisi.");
+        }
+        String digits = raw.replaceAll("[^0-9]", "");
+        if (digits.isEmpty()) {
+            throw new ValidasiException("Target penjualan bulanan harus berupa angka.");
+        }
+        long target;
+        try {
+            target = Long.parseLong(digits);
+        } catch (NumberFormatException e) {
+            throw new ValidasiException("Nominal target terlalu besar.");
+        }
+        if (target < 100_000L || target > 1_000_000_000L) {
+            throw new ValidasiException("Target bulanan harus di antara Rp 100.000 sampai Rp 1.000.000.000.");
+        }
+        service.getStoreDAO().updateTargetBulanan(store.getId(), target);
+        setFlashSuccess(request.getSession(), "Target penjualan bulanan berhasil diperbarui.");
+        response.sendRedirect(request.getContextPath() + "/merchant/dashboard");
+    }
+
+    private void handleQuickRestock(HttpServletRequest request, HttpServletResponse response, Store store)
+            throws Exception {
+        int productId = parseIntRequired(request.getParameter("product_id"), "Produk");
+        int addQty = parseIntRequired(request.getParameter("tambah_stok"), "Jumlah restock");
+        if (addQty < 1 || addQty > 500) {
+            throw new ValidasiException("Jumlah restock cepat harus antara 1 sampai 500 unit.");
+        }
+        Produk p = service.getProdukDAO().findById(productId);
+        if (p == null || p.getStoreId() != store.getId()) {
+            throw new ValidasiException("Produk tidak ditemukan di toko Anda.");
+        }
+        service.getProdukDAO().quickRestock(productId, store.getId(), addQty);
+        setFlashSuccess(request.getSession(), "Stok " + p.getNama() + " berhasil ditambah +" + addQty + " unit.");
+        response.sendRedirect(request.getContextPath() + "/merchant/dashboard");
     }
 
     private void handleUpdateOperasional(HttpServletRequest request, HttpServletResponse response, Store store)

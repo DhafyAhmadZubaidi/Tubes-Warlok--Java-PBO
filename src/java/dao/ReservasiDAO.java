@@ -9,9 +9,15 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import model.CartItem;
 import model.Produk;
@@ -28,7 +34,7 @@ import model.UserFactory;
 public class ReservasiDAO implements CrudRepository<Reservasi> {
 
     private static final String SELECT_FULL
-            = "SELECT r.*, p.nama_produk, p.sku, p.satuan, p.harga AS p_harga, p.stok AS p_stok, "
+            = "SELECT r.*, p.nama_produk, p.sku, p.satuan, p.harga AS p_harga, p.stok AS p_stok, p.is_aktif AS p_aktif, "
             + "s.nama_toko, s.alamat_koordinat, s.jam_buka, s.jam_tutup, s.is_buka, "
             + "u.name AS u_name, u.username AS u_username, u.email AS u_email, u.alamat AS u_alamat "
             + "FROM reservations r "
@@ -59,6 +65,7 @@ public class ReservasiDAO implements CrudRepository<Reservasi> {
         p.setSatuan(rs.getString("satuan"));
         p.setHarga(rs.getInt("p_harga"));
         p.setStok(rs.getInt("p_stok"));
+        p.setAktif(rs.getInt("p_aktif") == 1);
         r.setProduct(p);
 
         Store st = new Store(r.getStoreId(), 0, rs.getString("nama_toko"), rs.getString("alamat_koordinat"));
@@ -391,14 +398,280 @@ public class ReservasiDAO implements CrudRepository<Reservasi> {
 
     public long sumCompletedByUser(int userId) {
         String sql = "SELECT COALESCE(SUM(total_harga), 0) FROM reservations WHERE user_id = ? AND status = 'completed'";
-        return JDBC.executeScalarInt(sql, userId);
+        return JDBC.executeScalarLong(sql, userId);
     }
 
     public long sumCompletedByStore(int storeId, boolean todayOnly) {
         String sql = todayOnly
                 ? "SELECT COALESCE(SUM(total_harga), 0) FROM reservations WHERE store_id = ? AND status = 'completed' AND DATE(updated_at) = CURDATE()"
                 : "SELECT COALESCE(SUM(total_harga), 0) FROM reservations WHERE store_id = ? AND status = 'completed'";
-        return JDBC.executeScalarInt(sql, storeId);
+        return JDBC.executeScalarLong(sql, storeId);
+    }
+
+    public long sumCompletedByStoreThisMonth(int storeId) {
+        String sql = "SELECT COALESCE(SUM(total_harga), 0) FROM reservations "
+                + "WHERE store_id = ? AND status = 'completed' "
+                + "AND YEAR(updated_at) = YEAR(CURDATE()) AND MONTH(updated_at) = MONTH(CURDATE())";
+        return JDBC.executeScalarLong(sql, storeId);
+    }
+
+    public long sumCompletedByStoreYesterday(int storeId) {
+        String sql = "SELECT COALESCE(SUM(total_harga), 0) FROM reservations "
+                + "WHERE store_id = ? AND status = 'completed' "
+                + "AND DATE(updated_at) = DATE_SUB(CURDATE(), INTERVAL 1 DAY)";
+        return JDBC.executeScalarLong(sql, storeId);
+    }
+
+    public long sumCompletedGmvAll() {
+        return JDBC.executeScalarLong("SELECT COALESCE(SUM(total_harga), 0) FROM reservations WHERE status = 'completed'");
+    }
+
+    public long sumCompletedGmvToday() {
+        return JDBC.executeScalarLong(
+                "SELECT COALESCE(SUM(total_harga), 0) FROM reservations WHERE status = 'completed' AND DATE(updated_at) = CURDATE()"
+        );
+    }
+
+    public List<Reservasi> findHistoryByUserId(int userId, int limit) {
+        List<Reservasi> list = new ArrayList<>();
+        String sql = SELECT_FULL
+                + "WHERE r.user_id = ? AND r.status NOT IN ('pending', 'ready') ORDER BY r.id DESC"
+                + (limit > 0 ? " LIMIT ?" : "");
+        try (JDBC db = new JDBC();
+             PreparedStatement ps = db.getConnection().prepareStatement(sql)) {
+            ps.setInt(1, userId);
+            if (limit > 0) {
+                ps.setInt(2, limit);
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    list.add(mapRow(rs));
+                }
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return list;
+    }
+
+    public int countHistoryByUserId(int userId) {
+        return JDBC.executeScalarInt(
+                "SELECT COUNT(*) FROM reservations WHERE user_id = ? AND status NOT IN ('pending', 'ready')",
+                userId
+        );
+    }
+
+    public List<Map<String, Object>> getDailyGlobalTrend(int days) {
+        int safeDays = Math.max(1, Math.min(31, days));
+        ZoneId zoneWib = ZoneId.of("Asia/Jakarta");
+        Locale localeId = new Locale("id", "ID");
+        DateTimeFormatter keyFmt = DateTimeFormatter.ISO_LOCAL_DATE;
+        DateTimeFormatter dayFmt = DateTimeFormatter.ofPattern("EEE", localeId);
+        DateTimeFormatter dateFmt = DateTimeFormatter.ofPattern("dd MMM", localeId);
+
+        LocalDate today = LocalDate.now(zoneWib);
+        LocalDate start = today.minusDays(safeDays - 1L);
+
+        Map<String, Integer> ordersByDate = new HashMap<>();
+        Map<String, Long> revByDate = new HashMap<>();
+
+        String sql = "SELECT DATE(created_at) AS tgl, "
+                + "COUNT(*) AS jml_order, "
+                + "COALESCE(SUM(CASE WHEN status = 'completed' THEN total_harga ELSE 0 END), 0) AS total_rev "
+                + "FROM reservations "
+                + "WHERE DATE(created_at) >= ? "
+                + "GROUP BY DATE(created_at)";
+        try (JDBC db = new JDBC();
+             PreparedStatement ps = db.getConnection().prepareStatement(sql)) {
+            ps.setString(1, start.format(keyFmt));
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    String key = rs.getString("tgl");
+                    if (key != null) {
+                        ordersByDate.put(key, rs.getInt("jml_order"));
+                        revByDate.put(key, rs.getLong("total_rev"));
+                    }
+                }
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+
+        List<Map<String, Object>> series = new ArrayList<>();
+        for (int i = 0; i < safeDays; i++) {
+            LocalDate d = start.plusDays(i);
+            String key = d.format(keyFmt);
+            Map<String, Object> point = new LinkedHashMap<>();
+            point.put("label", d.format(dayFmt).replace(".", ""));
+            point.put("dateLabel", d.format(dateFmt));
+            point.put("orders", ordersByDate.getOrDefault(key, 0));
+            point.put("revenue", revByDate.getOrDefault(key, 0L));
+            series.add(point);
+        }
+        return series;
+    }
+
+    public List<Map<String, Object>> findTopSellingProductsByStore(int storeId, int limit, boolean thisMonthOnly) {
+        List<Map<String, Object>> list = new ArrayList<>();
+        String sql = "SELECT p.id, p.nama_produk, p.satuan, p.stok, "
+                + "COALESCE(SUM(r.jumlah), 0) AS total_qty, "
+                + "COALESCE(SUM(r.total_harga), 0) AS total_rev "
+                + "FROM reservations r "
+                + "JOIN products p ON p.id = r.product_id "
+                + "WHERE r.store_id = ? AND r.status = 'completed' "
+                + (thisMonthOnly ? "AND YEAR(r.updated_at) = YEAR(CURDATE()) AND MONTH(r.updated_at) = MONTH(CURDATE()) " : "")
+                + "GROUP BY p.id, p.nama_produk, p.satuan, p.stok "
+                + "ORDER BY total_qty DESC, total_rev DESC "
+                + "LIMIT ?";
+        try (JDBC db = new JDBC();
+             PreparedStatement ps = db.getConnection().prepareStatement(sql)) {
+            ps.setInt(1, storeId);
+            ps.setInt(2, Math.max(1, limit));
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("id", rs.getInt("id"));
+                    row.put("nama", rs.getString("nama_produk"));
+                    row.put("satuan", rs.getString("satuan"));
+                    row.put("stok", rs.getInt("stok"));
+                    row.put("qty", rs.getInt("total_qty"));
+                    row.put("revenue", rs.getLong("total_rev"));
+                    list.add(row);
+                }
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return list;
+    }
+
+    public Map<String, Integer> getGlobalStatusCounts() {
+        Map<String, Integer> counts = new HashMap<>();
+        counts.put("pending", 0);
+        counts.put("ready", 0);
+        counts.put("completed", 0);
+        counts.put("rejected", 0);
+        counts.put("cancelled", 0);
+        String sql = "SELECT status, COUNT(*) AS cnt FROM reservations GROUP BY status";
+        try (JDBC db = new JDBC();
+             PreparedStatement ps = db.getConnection().prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                String st = rs.getString("status");
+                if (st != null) {
+                    counts.put(st.toLowerCase(Locale.ROOT), rs.getInt("cnt"));
+                }
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return counts;
+    }
+
+    public List<Map<String, Object>> getDailyReservationTrendByStore(int storeId, int days) {
+        int safeDays = Math.max(1, Math.min(31, days));
+        ZoneId zoneWib = ZoneId.of("Asia/Jakarta");
+        Locale localeId = new Locale("id", "ID");
+        DateTimeFormatter keyFmt = DateTimeFormatter.ISO_LOCAL_DATE;
+        DateTimeFormatter dayFmt = DateTimeFormatter.ofPattern("EEE", localeId);
+        DateTimeFormatter dateFmt = DateTimeFormatter.ofPattern("dd MMM", localeId);
+
+        LocalDate today = LocalDate.now(zoneWib);
+        LocalDate start = today.minusDays(safeDays - 1L);
+
+        Map<String, int[]> ordersByDate = new HashMap<>();
+        Map<String, Long> revByDate = new HashMap<>();
+
+        String sql = "SELECT DATE(created_at) AS tgl, "
+                + "COUNT(*) AS jml_order, "
+                + "COALESCE(SUM(CASE WHEN status = 'completed' THEN total_harga ELSE 0 END), 0) AS total_rev "
+                + "FROM reservations "
+                + "WHERE store_id = ? AND DATE(created_at) >= ? "
+                + "GROUP BY DATE(created_at)";
+        try (JDBC db = new JDBC();
+             PreparedStatement ps = db.getConnection().prepareStatement(sql)) {
+            ps.setInt(1, storeId);
+            ps.setString(2, start.format(keyFmt));
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    String key = rs.getString("tgl");
+                    if (key != null) {
+                        ordersByDate.put(key, new int[]{rs.getInt("jml_order")});
+                        revByDate.put(key, rs.getLong("total_rev"));
+                    }
+                }
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+
+        List<Map<String, Object>> series = new ArrayList<>();
+        for (int i = 0; i < safeDays; i++) {
+            LocalDate d = start.plusDays(i);
+            String key = d.format(keyFmt);
+            int[] ordArr = ordersByDate.get(key);
+            int ord = ordArr != null ? ordArr[0] : 0;
+            long rev = revByDate.getOrDefault(key, 0L);
+
+            Map<String, Object> point = new LinkedHashMap<>();
+            point.put("label", d.format(dayFmt).replace(".", ""));
+            point.put("dateLabel", d.format(dateFmt));
+            point.put("orders", ord);
+            point.put("revenue", rev);
+            series.add(point);
+        }
+        return series;
+    }
+
+    public List<Map<String, Object>> getMonthlyReservationTrendByStore(int storeId, int months) {
+        int safeMonths = Math.max(1, Math.min(12, months));
+        ZoneId zoneWib = ZoneId.of("Asia/Jakarta");
+        Locale localeId = new Locale("id", "ID");
+        DateTimeFormatter keyFmt = DateTimeFormatter.ofPattern("yyyy-MM");
+        DateTimeFormatter shortFmt = DateTimeFormatter.ofPattern("MMM", localeId);
+        DateTimeFormatter fullFmt = DateTimeFormatter.ofPattern("MMM yyyy", localeId);
+
+        YearMonth current = YearMonth.now(zoneWib);
+        YearMonth start = current.minusMonths(safeMonths - 1L);
+
+        Map<String, Integer> ordersByMonth = new HashMap<>();
+        Map<String, Long> revByMonth = new HashMap<>();
+
+        String sql = "SELECT DATE_FORMAT(created_at, '%Y-%m') AS bln, "
+                + "COUNT(*) AS jml_order, "
+                + "COALESCE(SUM(CASE WHEN status = 'completed' THEN total_harga ELSE 0 END), 0) AS total_rev "
+                + "FROM reservations "
+                + "WHERE store_id = ? AND created_at >= ? "
+                + "GROUP BY DATE_FORMAT(created_at, '%Y-%m')";
+        try (JDBC db = new JDBC();
+             PreparedStatement ps = db.getConnection().prepareStatement(sql)) {
+            ps.setInt(1, storeId);
+            ps.setString(2, start.atDay(1).toString() + " 00:00:00");
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    String key = rs.getString("bln");
+                    if (key != null) {
+                        ordersByMonth.put(key, rs.getInt("jml_order"));
+                        revByMonth.put(key, rs.getLong("total_rev"));
+                    }
+                }
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+
+        List<Map<String, Object>> series = new ArrayList<>();
+        for (int i = 0; i < safeMonths; i++) {
+            YearMonth ym = start.plusMonths(i);
+            String key = ym.format(keyFmt);
+            Map<String, Object> point = new LinkedHashMap<>();
+            point.put("label", ym.format(shortFmt).replace(".", ""));
+            point.put("dateLabel", ym.format(fullFmt));
+            point.put("orders", ordersByMonth.getOrDefault(key, 0));
+            point.put("revenue", revByMonth.getOrDefault(key, 0L));
+            series.add(point);
+        }
+        return series;
     }
 
     public Map<String, Integer> getCountsByStore(int storeId) {

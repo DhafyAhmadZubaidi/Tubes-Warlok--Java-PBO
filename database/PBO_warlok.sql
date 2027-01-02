@@ -130,6 +130,7 @@ CREATE TABLE `reservations` (
   KEY `idx_reservations_user_id` (`user_id`),
   KEY `idx_reservations_store_id` (`store_id`),
   KEY `idx_reservations_product_id` (`product_id`),
+  KEY `idx_reservations_store_status_updated` (`store_id`, `status`, `updated_at`),
   CONSTRAINT `fk_reservations_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_reservations_store` FOREIGN KEY (`store_id`) REFERENCES `stores` (`id`) ON DELETE CASCADE,
   CONSTRAINT `fk_reservations_product` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`) ON DELETE CASCADE
@@ -140,7 +141,10 @@ CREATE TABLE `reviews` (
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
   `user_id` INT UNSIGNED NOT NULL,
   `store_id` INT UNSIGNED NOT NULL,
+  `reservation_id` INT UNSIGNED DEFAULT NULL,
+  `product_id` INT UNSIGNED DEFAULT NULL,
   `rating` INT NOT NULL DEFAULT 5,
+  `rating_produk` TINYINT UNSIGNED DEFAULT NULL,
   `status_akurasi` VARCHAR(255) NOT NULL,
   `komentar` TEXT NOT NULL,
   `balasan_merchant` TEXT DEFAULT NULL,
@@ -148,10 +152,15 @@ CREATE TABLE `reviews` (
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_reviews_reservation` (`reservation_id`),
   KEY `idx_reviews_user_id` (`user_id`),
   KEY `idx_reviews_store_id` (`store_id`),
+  KEY `idx_reviews_product_id` (`product_id`),
+  KEY `idx_reviews_store_created` (`store_id`, `created_at`),
   CONSTRAINT `fk_reviews_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE,
-  CONSTRAINT `fk_reviews_store` FOREIGN KEY (`store_id`) REFERENCES `stores` (`id`) ON DELETE CASCADE
+  CONSTRAINT `fk_reviews_store` FOREIGN KEY (`store_id`) REFERENCES `stores` (`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_reviews_reservation` FOREIGN KEY (`reservation_id`) REFERENCES `reservations` (`id`) ON DELETE SET NULL,
+  CONSTRAINT `fk_reviews_product` FOREIGN KEY (`product_id`) REFERENCES `products` (`id`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================================================
@@ -228,9 +237,18 @@ INSERT INTO `products` (`id`, `store_id`, `sku`, `nama_produk`, `kategori`, `sat
 (41, 10, 'WKD-003', 'Indomie Soto Mie 70g', 'Makanan instan', 'Bungkus (Satuan)', 3250, 50, 10, 'indomie soto.jpeg', 1, 16, 0),
 (42, 10, 'WKD-004', 'Tisu Wajah 250 Sheet', 'Kebutuhan Kos', 'Pack', 11000, 20, 5, 'tisu-wajah.png', 1, 12, 0);
 
-INSERT INTO `reservations` (`id`, `kode_reservasi`, `user_id`, `store_id`, `product_id`, `jumlah`, `total_harga`, `durasi_menit`, `metode_bayar`, `status`, `batas_ambil`) VALUES
-(1, 'WLK-8821', 2, 1, 1, 2, 7000, 30, 'Tunai / QRIS di Warung', 'ready', DATE_ADD(NOW(), INTERVAL 30 MINUTE)),
-(2, 'WLK-8822', 2, 2, 4, 1, 28000, 30, 'Bayar Tunai di Tempat', 'completed', DATE_SUB(NOW(), INTERVAL 60 MINUTE));
+INSERT INTO `reservations` (`id`, `kode_reservasi`, `user_id`, `store_id`, `product_id`, `jumlah`, `total_harga`, `durasi_menit`, `metode_bayar`, `status`, `batas_ambil`, `created_at`, `updated_at`) VALUES
+(1, 'WLK-8821', 2, 1, 1, 2, 7000, 30, 'Tunai / QRIS di Warung', 'ready', DATE_ADD(NOW(), INTERVAL 30 MINUTE), NOW(), NOW()),
+(2, 'WLK-8822', 2, 2, 4, 1, 28000, 30, 'Bayar Tunai di Tempat', 'completed', DATE_SUB(NOW(), INTERVAL 60 MINUTE), DATE_SUB(NOW(), INTERVAL 2 HOUR), DATE_SUB(NOW(), INTERVAL 1 HOUR)),
+(3, 'WLK-8823', 2, 1, 2, 1, 72000, 30, 'Tunai / QRIS di Warung', 'completed', DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_SUB(NOW(), INTERVAL 1 DAY), DATE_SUB(NOW(), INTERVAL 1 DAY)),
+(4, 'WLK-8824', 2, 1, 8, 5, 16500, 30, 'Bayar Tunai di Tempat', 'completed', DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 2 DAY)),
+(5, 'WLK-8825', 2, 1, 9, 2, 29000, 30, 'Tunai / QRIS di Warung', 'completed', DATE_SUB(NOW(), INTERVAL 3 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY), DATE_SUB(NOW(), INTERVAL 3 DAY)),
+(6, 'WLK-8826', 2, 1, 1, 10, 35000, 30, 'Bayar Tunai di Tempat', 'completed', DATE_SUB(NOW(), INTERVAL 4 DAY), DATE_SUB(NOW(), INTERVAL 4 DAY), DATE_SUB(NOW(), INTERVAL 4 DAY)),
+(7, 'WLK-8827', 2, 1, 2, 1, 72000, 60, 'Tunai / QRIS di Warung', 'completed', DATE_SUB(NOW(), INTERVAL 5 DAY), DATE_SUB(NOW(), INTERVAL 5 DAY), DATE_SUB(NOW(), INTERVAL 5 DAY)),
+(8, 'WLK-8828', 2, 1, 8, 3, 9900, 15, 'Bayar Tunai di Tempat', 'cancelled', DATE_SUB(NOW(), INTERVAL 5 DAY), DATE_SUB(NOW(), INTERVAL 5 DAY), DATE_SUB(NOW(), INTERVAL 5 DAY)),
+(9, 'WLK-8829', 2, 3, 6, 1, 21000, 30, 'Tunai / QRIS di Warung', 'completed', DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 2 DAY), DATE_SUB(NOW(), INTERVAL 2 DAY)),
+(10, 'WLK-8830', 2, 1, 9, 1, 14500, 30, 'Tunai / QRIS di Warung', 'pending', DATE_ADD(NOW(), INTERVAL 45 MINUTE), NOW(), NOW()),
+(11, 'WLK-8831', 2, 1, 1, 4, 14000, 30, 'Bayar Tunai di Tempat', 'completed', DATE_SUB(NOW(), INTERVAL 20 MINUTE), DATE_SUB(NOW(), INTERVAL 40 MINUTE), DATE_SUB(NOW(), INTERVAL 15 MINUTE));
 
 INSERT INTO `reviews` (`id`, `user_id`, `store_id`, `rating`, `status_akurasi`, `komentar`, `balasan_merchant`, `dibalas_pada`) VALUES
 (1, 2, 1, 5, 'Stok & Harga Akurat Sesuai Aplikasi', 'Stok Indomie Goreng dan Beras Pandan Wangi di Warung Berkah Bojongsoang sangat akurat sesuai aplikasi.', 'Terima kasih atas ulasannya, ditunggu kunjungan berikutnya di Warung Berkah Bojongsoang.', DATE_SUB(NOW(), INTERVAL 30 MINUTE)),
@@ -242,6 +260,8 @@ INSERT INTO `reviews` (`id`, `user_id`, `store_id`, `rating`, `status_akurasi`, 
 (7, 2, 7, 5, 'Stok & Harga Akurat Sesuai Aplikasi', 'Gas LPG 3kg di Sumber Rezeki harganya bersahabat dan stoknya update.', NULL, NULL),
 (8, 2, 8, 4, 'Stok & Harga Akurat Sesuai Aplikasi', 'Telur ayam segar di Warung Pak Asep Ciganitri murah dan pelayanan cepat.', NULL, NULL),
 (9, 2, 9, 5, 'Stok & Harga Akurat Sesuai Aplikasi', 'Minimarket Lokal Podomoro lengkap banget, stok air mineral dus selalu aman.', NULL, NULL),
-(10, 2, 10, 5, 'Stok & Harga Akurat Sesuai Aplikasi', 'Beras 5kg dan Gas LPG 3kg di Warung Kang Dedi harganya paling murah di Dayeuhkolot.', NULL, NULL);
+(10, 2, 10, 5, 'Stok & Harga Akurat Sesuai Aplikasi', 'Beras 5kg dan Gas LPG 3kg di Warung Kang Dedi harganya paling murah di Dayeuhkolot.', NULL, NULL),
+(11, 2, 1, 3, 'Stok Kosong Saat Dikunjungi', 'Air Mineral 600ml sempat kosong di etalase saat sore hari, mohon stoknya segera diperbarui.', NULL, NULL),
+(12, 2, 3, 3, 'Harga Berbeda di Lokasi', 'Harga Gas LPG 3kg tercatat Rp 21.000 di aplikasi namun di toko Rp 22.000.', 'Terima kasih koreksinya, harga katalog segera kami sesuaikan.', DATE_SUB(NOW(), INTERVAL 10 MINUTE));
 
 SET FOREIGN_KEY_CHECKS = 1;

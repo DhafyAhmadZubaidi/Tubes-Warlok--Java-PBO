@@ -72,6 +72,36 @@ public class JDBC implements AutoCloseable {
         return 0;
     }
 
+    public static long executeScalarLong(String sql) {
+        try (JDBC db = new JDBC();
+             PreparedStatement ps = db.getConnection().prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            if (rs.next()) {
+                return rs.getLong(1);
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return 0L;
+    }
+
+    public static long executeScalarLong(String sql, Object... params) {
+        try (JDBC db = new JDBC();
+             PreparedStatement ps = db.getConnection().prepareStatement(sql)) {
+            for (int i = 0; i < params.length; i++) {
+                ps.setObject(i + 1, params[i]);
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getLong(1);
+                }
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return 0L;
+    }
+
     public void disconnect() {
         try {
             if (con != null && !con.isClosed()) {

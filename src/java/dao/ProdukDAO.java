@@ -258,6 +258,17 @@ public class ProdukDAO implements CrudRepository<Produk> {
         }
     }
 
+    public boolean quickRestock(int productId, int storeId, int addQty) throws SQLException {
+        String sql = "UPDATE products SET stok = stok + ?, is_aktif = 1, updated_at = NOW() WHERE id = ? AND store_id = ?";
+        try (JDBC db = new JDBC();
+             PreparedStatement ps = db.getConnection().prepareStatement(sql)) {
+            ps.setInt(1, addQty);
+            ps.setInt(2, productId);
+            ps.setInt(3, storeId);
+            return ps.executeUpdate() > 0;
+        }
+    }
+
     public void incrementVote(int productId, boolean isSesuai) throws SQLException {
         String sql = isSesuai
                 ? "UPDATE products SET vote_sesuai = vote_sesuai + 1 WHERE id = ?"
@@ -283,6 +294,26 @@ public class ProdukDAO implements CrudRepository<Produk> {
             e.printStackTrace();
         }
         return new int[]{0, 0};
+    }
+
+    public int[] getProductStatusCountsByStore(int storeId) {
+        String sql = "SELECT COUNT(*) AS total, "
+                + "COALESCE(SUM(CASE WHEN is_aktif = 1 THEN 1 ELSE 0 END), 0) AS aktif "
+                + "FROM products WHERE store_id = ?";
+        try (JDBC db = new JDBC();
+             PreparedStatement ps = db.getConnection().prepareStatement(sql)) {
+            ps.setInt(1, storeId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    int total = rs.getInt("total");
+                    int aktif = rs.getInt("aktif");
+                    return new int[]{total, aktif, total - aktif};
+                }
+            }
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+        return new int[]{0, 0, 0};
     }
 
     public int countAll() {

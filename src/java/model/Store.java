@@ -76,9 +76,13 @@ public class Store extends BaseEntity implements JsonSerializable {
         return jamOperasional.getJamKerjaLabel();
     }
 
+    public boolean hasReviews() {
+        return daftarUlasan != null && !daftarUlasan.isEmpty();
+    }
+
     public double getAverageRating() {
-        if (daftarUlasan == null || daftarUlasan.isEmpty()) {
-            return 4.5;
+        if (!hasReviews()) {
+            return 0.0;
         }
         int sum = 0;
         for (Ulasan u : daftarUlasan) {
@@ -86,6 +90,10 @@ public class Store extends BaseEntity implements JsonSerializable {
         }
         double avg = (double) sum / daftarUlasan.size();
         return Math.round(avg * 10.0) / 10.0;
+    }
+
+    public String getRatingDisplay() {
+        return hasReviews() ? String.format(Locale.US, "%.1f", getAverageRating()) : "Baru";
     }
 
     public int countReadyProducts() {
