@@ -143,13 +143,17 @@
     }
 
     /* ================= DARK MODE GLOBAL THEME ================= */
+    /* CATATAN: Gunakan [class~="..."] untuk kelas warna hex agar Tomcat Jasper tidak memodifikasi escape JSP. */
     html.dark body {
         background-color: #0F172A !important;
         color: #F1F5F9 !important;
     }
-    html.dark .bg-\[\#F5F5F5\],
-    html.dark .bg-\[\#F5F5F5\]\/60,
-    html.dark .bg-\[\#F5F5F5\]\/70 {
+    html.dark header {
+        color: #F1F5F9 !important;
+    }
+    html.dark [class~="bg-[#F5F5F5]"],
+    html.dark [class~="bg-[#F5F5F5]/60"],
+    html.dark [class~="bg-[#F5F5F5]/70"] {
         background-color: #0F172A !important;
     }
     html.dark .bg-white {
@@ -163,7 +167,8 @@
         background-color: #0F172A !important;
         border-color: #334155 !important;
     }
-    html.dark a.surface-muted:hover {
+    html.dark a.surface-muted:hover,
+    html.dark .surface-muted:hover {
         background-color: #1E293B !important;
         border-color: #E74C3C !important;
     }
@@ -172,41 +177,46 @@
         color: #F1F5F9 !important;
     }
     html.dark .badge-emerald {
-        background-color: rgba(16, 185, 129, 0.2) !important;
+        background-color: rgba(16, 185, 129, 0.22) !important;
         color: #6EE7B7 !important;
     }
     html.dark .badge-amber {
-        background-color: rgba(245, 158, 11, 0.2) !important;
+        background-color: rgba(245, 158, 11, 0.22) !important;
         color: #FCD34D !important;
     }
     html.dark .badge-blue {
-        background-color: rgba(59, 130, 246, 0.2) !important;
+        background-color: rgba(59, 130, 246, 0.22) !important;
         color: #93C5FD !important;
     }
     html.dark .badge-red {
-        background-color: rgba(239, 68, 68, 0.2) !important;
+        background-color: rgba(239, 68, 68, 0.22) !important;
         color: #FCA5A5 !important;
     }
     html.dark .badge-slate {
         background-color: #334155 !important;
-        color: #CBD5E1 !important;
+        color: #E2E8F0 !important;
     }
     html.dark .badge-brand {
-        background-color: rgba(231, 76, 60, 0.22) !important;
+        background-color: rgba(231, 76, 60, 0.24) !important;
         color: #FCA5A5 !important;
     }
 
+    /* Surfaces & utility backgrounds */
     html.dark .bg-slate-50,
-    html.dark .bg-slate-50\/70,
-    html.dark .bg-slate-50\/80,
+    html.dark [class~="bg-slate-50/70"],
+    html.dark [class~="bg-slate-50/80"],
+    html.dark [class~="bg-slate-50/90"],
     html.dark .bg-slate-100,
     html.dark .bg-gray-100 {
         background-color: #0F172A !important;
     }
     html.dark .bg-slate-200,
-    html.dark .bg-gray-200 {
+    html.dark [class~="bg-slate-200/80"],
+    html.dark .bg-gray-200,
+    html.dark .bg-gray-300 {
         background-color: #334155 !important;
     }
+    html.dark .bg-emerald-50,
     html.dark .bg-emerald-100,
     html.dark .bg-green-100 {
         background-color: rgba(16, 185, 129, 0.18) !important;
@@ -222,59 +232,134 @@
         background-color: rgba(59, 130, 246, 0.18) !important;
         color: #93C5FD !important;
     }
+    html.dark .bg-red-50,
     html.dark .bg-red-100 {
         background-color: rgba(239, 68, 68, 0.18) !important;
         color: #FCA5A5 !important;
     }
+    html.dark [class~="bg-[#fdecea]"],
+    html.dark [class~="bg-[#FDEAEA]"],
+    html.dark [class~="bg-[#FDEAEA]/50"],
+    html.dark [class~="bg-[#FDEAEA]/60"] {
+        background-color: rgba(231, 76, 60, 0.22) !important;
+    }
+
+    /* Text colors (WCAG AA >= 4.5:1 on #0F172A & #1E293B) */
+    html.dark [class~="text-[#2C3E50]"] {
+        color: #F1F5F9 !important;
+    }
+    html.dark aside [class~="bg-white"][class~="text-[#2C3E50]"] {
+        background-color: #E74C3C !important;
+        color: #FFFFFF !important;
+    }
+    html.dark [class~="text-[#C0392B]"] {
+        color: #FCA5A5 !important;
+    }
+    html.dark [class~="text-[#E74C3C]"] {
+        color: #F87171 !important;
+    }
+    html.dark .text-emerald-600,
     html.dark .text-emerald-700,
+    html.dark .text-emerald-800,
+    html.dark .text-emerald-900,
     html.dark .text-green-700 {
         color: #6EE7B7 !important;
     }
+    html.dark .text-amber-600,
     html.dark .text-amber-800,
+    html.dark .text-amber-900,
     html.dark .text-yellow-800 {
         color: #FCD34D !important;
     }
     html.dark .text-blue-700,
+    html.dark .text-blue-800,
     html.dark .text-indigo-700 {
         color: #93C5FD !important;
     }
+    html.dark .text-red-500,
     html.dark .text-red-600,
     html.dark .text-red-700 {
         color: #FCA5A5 !important;
     }
-    html.dark .text-\[\#2C3E50\] {
-        color: #F1F5F9 !important;
-    }
-    html.dark aside .bg-white.text-\[\#2C3E50\] {
-        background-color: #E74C3C !important;
-        color: #FFFFFF !important;
+    html.dark .text-slate-700 {
+        color: #E2E8F0 !important;
     }
     html.dark .text-gray-700,
     html.dark .text-gray-600,
-    html.dark .text-slate-600 {
+    html.dark .text-slate-600,
+    html.dark .text-gray-500,
+    html.dark .text-slate-500 {
         color: #CBD5E1 !important;
     }
-    html.dark .text-gray-500,
-    html.dark .text-slate-500,
     html.dark .text-slate-400,
     html.dark .text-gray-400 {
         color: #94A3B8 !important;
     }
+
+    /* Borders */
     html.dark .border-gray-200,
-    html.dark .border-gray-200\/80,
+    html.dark [class~="border-gray-200/80"],
     html.dark .border-gray-300,
     html.dark .border-gray-100,
     html.dark .border-slate-100,
     html.dark .border-slate-200,
-    html.dark .border-slate-200\/70,
-    html.dark .border-slate-200\/80,
-    html.dark .border-\[\#2C3E50\]\/10,
-    html.dark .border-\[\#2C3E50\]\/15 {
+    html.dark [class~="border-slate-200/70"],
+    html.dark [class~="border-slate-200/80"] {
         border-color: #334155 !important;
+    }
+    html.dark .border-slate-300,
+    html.dark [class~="border-[#2C3E50]"],
+    html.dark [class~="border-[#2C3E50]/10"],
+    html.dark [class~="border-[#2C3E50]/15"],
+    html.dark [class~="border-[#2C3E50]/20"] {
+        border-color: #475569 !important;
+    }
+    html.dark .border-emerald-200 {
+        border-color: rgba(16, 185, 129, 0.35) !important;
+    }
+    html.dark .border-red-200,
+    html.dark .border-red-300 {
+        border-color: rgba(239, 68, 68, 0.45) !important;
     }
     html.dark .divide-gray-100 > :not([hidden]) ~ :not([hidden]) {
         border-color: #334155 !important;
     }
+
+    /* Hover states (mencegah flash putih di dark mode) */
+    html.dark [class~="hover:bg-white"]:hover {
+        background-color: #1E293B !important;
+    }
+    html.dark [class~="hover:bg-[#F5F5F5]"]:hover,
+    html.dark [class~="hover:bg-slate-50"]:hover,
+    html.dark [class~="hover:bg-slate-50/80"]:hover,
+    html.dark [class~="hover:bg-slate-100"]:hover,
+    html.dark [class~="hover:bg-slate-200"]:hover,
+    html.dark [class~="hover:bg-slate-300"]:hover,
+    html.dark [class~="hover:bg-gray-50"]:hover,
+    html.dark [class~="hover:bg-gray-100"]:hover,
+    html.dark [class~="hover:bg-gray-200"]:hover,
+    html.dark [class~="hover:bg-gray-200/60"]:hover,
+    html.dark [class~="hover:bg-gray-300"]:hover {
+        background-color: #334155 !important;
+    }
+    html.dark [class~="hover:bg-amber-50"]:hover,
+    html.dark [class~="hover:bg-amber-200"]:hover {
+        background-color: rgba(245, 158, 11, 0.3) !important;
+    }
+    html.dark [class~="hover:bg-red-50"]:hover,
+    html.dark [class~="hover:bg-red-100"]:hover,
+    html.dark [class~="hover:bg-red-200"]:hover,
+    html.dark [class~="hover:bg-[#fdecea]"]:hover {
+        background-color: rgba(239, 68, 68, 0.25) !important;
+    }
+    html.dark [class~="hover:text-[#2C3E50]"]:hover {
+        color: #F8FAFC !important;
+    }
+    html.dark [class~="hover:text-[#E74C3C]"]:hover {
+        color: #F87171 !important;
+    }
+
+    /* Form controls, dialogs & plugins */
     html.dark input:not([type="checkbox"]):not([type="radio"]),
     html.dark select,
     html.dark textarea {
@@ -298,12 +383,6 @@
             #475569 6px,
             #475569 12px
         );
-    }
-    html.dark .bg-\[\#fdecea\],
-    html.dark .bg-\[\#FDEAEA\],
-    html.dark .bg-\[\#FDEAEA\]\/50,
-    html.dark .bg-\[\#FDEAEA\]\/60 {
-        background-color: rgba(231, 76, 60, 0.16) !important;
     }
     html.dark .leaflet-popup-content-wrapper,
     html.dark .leaflet-popup-tip {
